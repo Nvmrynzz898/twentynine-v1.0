@@ -1,0 +1,22 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+The 29 card game as one static page. The host's browser runs an online table; friends connect to it directly.
+
+## Commands
+- `npm run build`: writes `docs/index.html` (live site) and `dist/solo.html`. Never edit `docs/index.html` by hand; commit it with its source.
+- `npm run check`: types and unit tests. One test: `npx tsx --test --test-name-pattern="seventh card" tests/engine.test.ts`
+- `npm run test:online`, `npm run test:relay`, `python3 tests/solo.py` (build first): real browsers. They need Playwright for Python.
+- `npx tsx tests/arena.ts 100 simple`: measures bot strength.
+
+## Rules that are easy to break
+- `viewFor` in `engine/state.ts` is the secrecy boundary. A new secret field on `State` must be removed there.
+- `act` must throw before it changes anything, or an illegal move corrupts the game.
+- Declaring a pair is outside turn order, so every game loop also checks `canPair`.
+- `bots/sim.ts` is a fast copy of the play phase. Mirror any change to the play rules there.
+- There are two game loops: `solo()` in `web/app.ts` and `Table` in `engine/table.ts`.
+- Neither side of a table trusts the other. `safe()` in `web/net.ts` silently drops anything it does not recognise, so new message fields must be added there.
+- Names come from other people: `clean()` on arrival, `esc()` before they reach HTML.
+- Saved games in localStorage have no migration. New fields must be optional.
+- Online play must keep working by link when `SERVER` in `build.mjs` is empty or down.

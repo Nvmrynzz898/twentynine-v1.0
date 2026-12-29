@@ -1,0 +1,32 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main, 'claude/**']
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: rules, run: npm run check }
+          - { name: online, run: npm run test:online, browser: true }
+          - { name: relay, run: npm run test:relay, browser: true }
+          - { name: solo, run: npm run build && python3 tests/solo.py, browser: true }
+          - { name: docs is up to date, run: npm run build && git diff --exit-code docs }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - if: matrix.browser
+        run: pip install playwright==1.63.0 && playwright install --with-deps chromium
+      - run: ${{ matrix.run }}
