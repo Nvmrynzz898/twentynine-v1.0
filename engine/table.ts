@@ -7,19 +7,23 @@ import { Thinker } from '../bots/hard';
 export interface Link {
   token: string | null;
   seen: number;
+  own?: boolean; // the host's own line, set only by host() in web/net.ts
   send(m: unknown): void;
   close(): void;
 }
+export interface Bot { name: string; avatar: number }
 export interface Saved {
   code: string;
   rules: Rules;
   seats: ({ token: string; name: string } | null)[]; // null is a bot
   game: State | null;
   at: number;
+  title?: string;
+  bots?: (Bot | null)[]; // one per seat; null or missing is the default
 }
 
-const BOTS = ['Asha', 'Bimal', 'Chitra', 'Dev'];
-const JOIN_ORDER: Seat[] = [0, 2, 1, 3]; // the first friend becomes your partner
+export const AVATAR_COUNT = 8;
+export const BOTS: Bot[] = ['Asha', 'Bimal', 'Chitra', 'Dev'].map((name, avatar) => ({ name, avatar }));
 const BOT_DELAY = 700;
 const TRICK_DELAY = 1900; // leaves time to look at a finished trick
 const AWAY_DELAY = 12_000; // a player who dropped gets this long to come back
@@ -28,6 +32,8 @@ export const SILENT = 12_000; // no word from a browser for this long means it i
 
 export class Table {
   private links = new Set<Link>();
+  private waiting = new Map<Link, { token: string; name: string }>(); // still choosing a seat; their link.token is null
+  private host: string | null = null; // the host's token
   private timer: ReturnType<typeof setTimeout> | undefined;
   private turnAt = Date.now();
   private trickAt = 0;
@@ -43,6 +49,16 @@ export class Table {
     this.links.add(link);
     const r = this.r;
     if (m.t === 'hello') return this.hello(link, m);
+    const guest = this.waiting.get(link);
+    if (guest) {
+      if (m.t === 'ping') link.send({ t: 'pong' });
+      else if (m.t === 'leave') this.closed(link);
+      else if (m.t === 'take' && isSeat(m.seat)) {
+        if (r.seats[m.seat]) this.pick(link, true);
+        else this.seat(link, m.seat, guest);
+      }
+      return;
+    }
     const seat = link.token ? r.seats.findIndex((p) => p?.token === link.token) : -1;
     if (seat < 0) return;
 
@@ -50,16 +66,23 @@ export class Table {
     if (m.t === 'act' && r.game) {
       if (!this.apply(seat as Seat, m.a)) return this.views(seat);
       this.views();
-    } else if (m.t === 'start' && !r.game) {
+    } else if (m.t === 'start' && link.own && !r.game) {
       this.deal(Math.floor(secureRandom() * 4) as Seat);
       this.room();
       this.views();
     } else if (m.t === 'again' && r.game?.phase === 'matchEnd') {
       this.deal(((r.game.dealer + 1) & 3) as Seat);
       this.views();
-    } else if (m.t === 'sit' && !r.game && [0, 1, 2, 3].includes(m.seat) && !r.seats[m.seat]) {
+    } else if (m.t === 'sit' && !r.game && isSeat(m.seat) && !r.seats[m.seat]) {
       r.seats[m.seat] = r.seats[seat];
       r.seats[seat] = null;
+      this.room();
+    } else if (m.t === 'bot' && link.own && !r.game && isSeat(m.seat) && !r.seats[m.seat] && isAvatar(m.avatar)) {
+      r.bots ??= [null, null, null, null];
+      r.bots[m.seat] = { name: clean(m.name) || BOTS[m.seat].name, avatar: m.avatar };
+      this.room();
+    } else if (m.t === 'title' && link.own) {
+      r.title = clean(m.title, 24) || undefined;
       this.room();
     } else if (m.t === 'name') {
       r.seats[seat]!.name = clean(m.name) || r.seats[seat]!.name;
@@ -73,6 +96,7 @@ export class Table {
   }
 
   closed(link: Link): void {
+    this.waiting.delete(link);
     if (!this.links.delete(link) || !this.open) return;
     this.room();
     this.plan();
@@ -92,22 +116,28 @@ export class Table {
   private hello(link: Link, m: any): void {
     const r = this.r;
     if (typeof m.token !== 'string' || m.token.length < 20 || m.token.length > 64) return;
-    let seat = r.seats.findIndex((p) => p?.token === m.token);
-    if (seat < 0) {
-      // One tap: take the next free seat, even from a bot in the middle of a match.
-      const free = JOIN_ORDER.find((s) => !r.seats[s]);
-      if (free === undefined) {
-        this.links.delete(link);
-        return link.send({ t: 'bye', why: 'That table is full.' });
-      }
-      seat = free;
-      r.seats[seat] = { token: m.token, name: clean(m.name) || `Player ${r.seats.filter(Boolean).length + 1}` };
-    }
-    for (const old of [...this.links]) if (old !== link && old.token === m.token) {
+    for (const old of [...this.links]) if (old !== link && (old.token ?? this.waiting.get(old)?.token) === m.token) {
       this.links.delete(old);
+      this.waiting.delete(old);
       old.close();
     }
-    link.token = m.token;
+    if (link.own) this.host = m.token;
+    const who = { token: m.token, name: clean(m.name) };
+    const known = r.seats.findIndex((p) => p?.token === m.token);
+    if (known >= 0) return this.seat(link, known, r.seats[known]!);
+    const free = r.seats.indexOf(null); // seat 0, unless someone already sits there
+    if (link.own && free >= 0) return this.seat(link, free, who);
+    link.token = null;
+    this.waiting.set(link, who);
+    this.pick(link);
+  }
+
+  /** Seat a player, even in place of a bot in the middle of a match. */
+  private seat(link: Link, seat: number, who: { token: string; name: string }): void {
+    const { seats } = this.r;
+    seats[seat] = { token: who.token, name: who.name || `Player ${seats.filter(Boolean).length + 1}` };
+    this.waiting.delete(link);
+    link.token = who.token;
     this.room();
     this.views(seat);
     this.plan();
@@ -174,9 +204,27 @@ export class Table {
   }
 
   private room(): void {
-    const { seats, code, game } = this.r;
-    const players = seats.map((p, i) => ({ name: p?.name ?? BOTS[i], bot: !p, on: !p || this.here(i) }));
-    this.each((l, you) => l.send({ t: 'room', code, you, started: !!game, players }));
+    const about = this.about();
+    this.each((l, you) => l.send({ t: 'room', ...about, host: !!l.own, you }));
+    for (const l of [...this.waiting.keys()]) this.pick(l);
+  }
+
+  /** Offer the free seats to someone who has none yet. */
+  private pick(link: Link, taken?: boolean): void {
+    if (this.r.seats.includes(null)) return link.send({ t: 'pick', ...this.about(), ...(taken && { taken }) });
+    this.waiting.delete(link);
+    this.links.delete(link);
+    link.send({ t: 'bye', why: 'That table is full.' });
+  }
+
+  private about() {
+    const { seats, code, game, title, bots } = this.r;
+    const host = seats.find((p) => p && p.token === this.host);
+    const players = seats.map((p, i) => {
+      const bot = bots?.[i] ?? BOTS[i];
+      return { name: p?.name ?? bot.name, bot: !p, on: !p || this.here(i), avatar: p ? null : bot.avatar };
+    });
+    return { code, title: title || (host ? `${host.name}'s table` : 'Table'), started: !!game, players };
   }
 
   private views(only?: number): void {
@@ -185,6 +233,9 @@ export class Table {
   }
 }
 
-function clean(name: unknown): string {
-  return typeof name === 'string' ? name.replace(/\p{C}/gu, '').trim().slice(0, 14) : '';
+const isSeat = (x: unknown): x is Seat => [0, 1, 2, 3].includes(x as number);
+export const isAvatar = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < AVATAR_COUNT;
+
+function clean(name: unknown, max = 14): string {
+  return typeof name === 'string' ? name.replace(/\p{C}/gu, '').trim().slice(0, max) : '';
 }
