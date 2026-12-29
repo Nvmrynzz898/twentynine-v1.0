@@ -55,7 +55,7 @@ async def main():
             pg = await page(); await pg.goto(f'http://localhost:{WEB}/{name}/'); await pg.click('#friends')
             await pg.wait_for_selector('#seats'); await pg.wait_for_timeout(1500); return pg
         async def joins(h, ms=20_000):
-            f = await page(); await f.goto(h.url); await f.wait_for_selector('#seats', timeout=ms); return f
+            f = await page(); await f.goto(h.url); await f.click('[data-take]', timeout=ms); await f.wait_for_selector('#seats'); return f
         async def away(h, ms):
             v = "v=>{window.__v=v;document.dispatchEvent(new Event('visibilitychange'))}"
             await h.evaluate(v, 'hidden'); line.kill(); await h.wait_for_timeout(ms); await h.evaluate(v, 'visible')
@@ -71,7 +71,7 @@ async def main():
         async def asleep():  # one after the other, because they share the line
             h = await host('asleep'); await away(h, 4000); first = await joins(h); print('ok: host away for a moment, friend joins')
             await away(h, 4000); await joins(h)
-            assert await h.locator('#seats div').count() == 3 and await first.is_hidden('#net'); print('ok: away again, first friend stays and a second joins')
+            assert await h.locator('#seats [data-who]').count() == 3 and await first.is_hidden('#net'); print('ok: away again, first friend stays and a second joins')
             h = await host('asleep'); await away(h, 16_000); await joins(h)
         cases = {'blocked network is named': blocked, 'joins through the relay': relayed, 'key service down': keys_down,
                  'no such table': no_host, 'host away for long': asleep}

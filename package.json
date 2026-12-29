@@ -6,6 +6,7 @@
     "build": "node build.mjs",
     "check": "tsc -p . && tsx --test tests/*.test.ts",
     "test:online": "BROKER='{\"host\":\"localhost\",\"port\":9000}' OUT=dist/test node build.mjs && python3 tests/online.py",
+    "test:friends": "python3 tests/friends.py",
     "test:relay": "python3 tests/relay.py"
   },
   "devDependencies": {

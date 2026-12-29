@@ -124,7 +124,12 @@ dialog .row{margin-top:18px}
     <h1>Twenty-nine</h1>
     <div class="row"><button class="go" id="solo">Play against bots</button><button id="friends" hidden>Play with friends</button><button id="resume" hidden>Resume match</button></div>
     <p id="note">You and a partner against two others. Bid, hide the trump, win the points.</p>
+    <label id="who" hidden>Your name <input type="text" id="myname" maxlength="14" autocomplete="nickname"></label>
+    <div id="live" hidden></div>
+    <div id="paste" class="row" hidden><input type="text" id="code" placeholder="Table link or code" aria-label="Table link or code" autocomplete="off"><button id="enter">Join</button></div>
+    <details><summary>Bots</summary><div class="seats" id="bots"></div><div id="botEdit"></div></details>
     <details><summary>House rules</summary><div id="rules"></div></details>
+    <div class="row" id="themes"></div>
     <button id="how">How to play</button>
   </section>
   <section id="lobby" class="lobby" hidden></section>
@@ -148,6 +153,7 @@ dialog .row{margin-top:18px}
     <dt>Seventh card and joker</dt><dd>The bidder can let their seventh card set the trump. It stays aside until shown. A joker means no trump.</dd>
     <dt>Single hand</dt><dd>Play alone, without a trump, and win all eight tricks. It is worth 3 either way.</dd>
   </dl>
+  <div id="folk"></div>
   <div class="row"><button class="go" id="closeHelp">Close</button><button id="quit" hidden>Leave table</button></div>
 </dialog>
 <script type="module">/*APP*/</script>
