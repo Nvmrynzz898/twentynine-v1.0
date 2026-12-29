@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twenty-nine card game</title>
+<meta name="claude:search" content="A playable 29 (Twenty-Nine) card game, the South Asian trick-taking game with bidding and a hidden trump. You play with a partner against two opponents, with bots in the other seats. It has pair, double, redouble, seventh card, joker trump and single hand rules. It looks like a green felt card table with a wooden rail.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@600;800&family=Hind:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--felt:#0e4d38;--deep:#083325;--rail:#4a2815;--rail2:#2c160a;--ink:#f6f1df;--soft:#b9d3c4;--brass:#f0bf4c;--card:#fffdf5;--red:#c3202f;--black:#17201c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--rail2);color:var(--ink);font:16px/1.45 Hind,system-ui,sans-serif;overflow:hidden}
+h1,h2,.r,.big{font-family:Rokkitt,Georgia,serif;font-weight:800;line-height:1}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:#ffffff1c;font-weight:600;cursor:pointer}
+button:hover{background:#ffffff2e}
+button.go{background:var(--brass);color:#2a1a02}
+button.go:hover{background:#ffd573}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Table */
+#app{height:100%;max-width:1100px;margin:auto;padding:8px;background:linear-gradient(var(--rail),var(--rail2))}
+#felt{height:100%;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,#187454,var(--felt) 45%,var(--deep));box-shadow:inset 0 0 0 2px #0005,inset 0 6px 24px #0007}
+
+/* Cards */
+.c{--w:clamp(62px,13vmin,100px);width:var(--w);aspect-ratio:5/7;flex:none;position:relative;padding:0;min-height:0;border-radius:calc(var(--w)*.1);background:var(--card);color:var(--black);box-shadow:0 1px 0 #0003,0 3px 8px #0006;display:block;text-align:left}
+.c.red{color:var(--red)}
+.c .r{position:absolute;left:8%;top:5%;font-size:calc(var(--w)*.36);letter-spacing:-.04em}
+.c .s{position:absolute;left:9%;top:33%;width:22%}
+.c .m{position:absolute;right:9%;bottom:15%;width:52%}
+.c .f{position:absolute;right:9%;bottom:13%;width:52%;aspect-ratio:3/4;border-radius:50% 50% 8% 8%;background:currentColor;display:grid;place-items:center}
+.c .f b{font:800 calc(var(--w)*.4)/1 Rokkitt,Georgia,serif;color:var(--card)}
+.c .d{position:absolute;left:9%;bottom:6%;display:flex;gap:2px}
+.c .d i{width:calc(var(--w)*.085);aspect-ratio:1;border-radius:50%;background:#d9971a}
+.c svg{display:block;width:100%;fill:currentColor}
+.c.back{background:repeating-linear-gradient(45deg,#8d1c2c 0 5px,#a52a3a 5px 10px);border:4px solid var(--card)}
+
+/* Home */
+#home{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:22px;padding:24px 18px;text-align:center}
+#home h1{font-size:clamp(40px,9vw,64px)}
+.fan{display:flex;height:calc(clamp(62px,13vmin,100px)*2.05);align-items:flex-end;justify-content:center}
+.fan .c{--w:clamp(84px,17vmin,130px);margin:0 calc(var(--w)*-.24);transform-origin:50% 130%}
+.fan .c:nth-child(1){transform:rotate(-20deg)}.fan .c:nth-child(2){transform:rotate(-7deg)}.fan .c:nth-child(3){transform:rotate(7deg)}.fan .c:nth-child(4){transform:rotate(20deg)}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#home p{color:var(--soft);max-width:44ch}
+details{width:min(100%,420px);text-align:left;background:#0003;border-radius:12px;padding:4px 16px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+summary::after{content:"Change";margin-left:auto;color:var(--brass)}
+details[open] summary::after{content:"Done"}
+label.sw{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid #ffffff1a;cursor:pointer}
+label.sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:#0006;margin:0 0 0 auto;position:relative;flex:none;cursor:pointer}
+label.sw input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:var(--soft);transition:transform .15s}
+label.sw input:checked{background:var(--brass)}label.sw input:checked::after{transform:translateX(18px);background:#2a1a02}
+
+/* Top bar */
+#top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0003}
+.six{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.15}
+.six b{display:block;font:800 24px/1 Rokkitt,Georgia,serif}
+.pips{width:30px;height:42px;border-radius:4px;background:var(--card);display:grid;grid-template-columns:1fr 1fr;place-items:center;padding:4px 3px;flex:none}
+.pips i{width:8px;height:8px;border-radius:50%;background:#d8d3c2}
+.pips .up{background:var(--red)}.pips .dn{background:var(--black)}
+#deal{flex:1;text-align:center;font-size:15px;line-height:1.25}
+#deal b{font:800 20px/1.1 Rokkitt,Georgia,serif;display:block}
+#deal svg{width:15px;height:15px;fill:currentColor;vertical-align:-2px}
+#menu{padding:8px 12px}
+
+/* Seats */
+#mid{flex:1;display:grid;grid-template:auto minmax(0,1fr) / minmax(74px,1fr) minmax(0,2.6fr) minmax(74px,1fr);grid-template-areas:"n n n" "w t e";padding:8px;min-height:0}
+.seat{display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;font-size:14px;line-height:1.2}
+.seat .who{padding:6px 9px;border-radius:18px;background:#0005;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.on .who{background:var(--brass);color:#2a1a02}
+.seat .say{color:var(--soft);min-height:17px}
+.seat .minis{display:flex;height:22px}
+.seat .minis i{width:15px;height:21px;border-radius:2px;margin-right:-8px;background:#a52a3a;border:1.5px solid var(--card)}
+#trick{grid-area:t;position:relative}
+#trick .c{position:absolute;left:50%;top:50%;margin:calc(var(--w)*-.7) 0 0 calc(var(--w)*-.5)}
+#trick .p0{transform:translate(0,52%)}#trick .p1{transform:translate(86%,0) rotate(5deg)}#trick .p2{transform:translate(0,-52%)}#trick .p3{transform:translate(-86%,0) rotate(-5deg)}
+#trick .new{animation:drop .18s ease-out}
+#trick .win{box-shadow:0 0 0 4px var(--brass),0 4px 12px #0008;z-index:2}
+@keyframes drop{from{opacity:0;scale:1.25}}
+#toast{position:absolute;left:50%;top:0;translate:-50% 0;z-index:5;background:var(--brass);color:#2a1a02;font-weight:600;padding:6px 16px;border-radius:18px;text-align:center;width:max-content;max-width:92%;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+
+#net{background:#2c160a;text-align:center;padding:8px 14px;font-weight:600}
+
+/* My side */
+#me{padding:0 10px 10px;display:grid;gap:8px}
+#say{text-align:center;min-height:24px;font-weight:600}
+#say.mine{color:var(--brass)}
+#panel{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#panel .st{background:var(--card);color:var(--black);padding:6px 14px;display:flex;align-items:center;gap:6px}
+#panel .st.red{color:var(--red)}#panel .st svg{width:22px;height:22px;fill:currentColor}
+#panel output{font:800 34px/1 Rokkitt,Georgia,serif;min-width:52px;text-align:center}
+#hand{display:flex;justify-content:center;padding:14px 0 2px;min-height:calc(clamp(62px,13vmin,100px)*1.4 + 16px)}
+#hand .c{flex:0 1 auto;transition:transform .12s;margin-right:calc((var(--n) - 1)*-1px)}
+#hand .slot{flex:0 1 calc(clamp(62px,13vmin,100px) + 6px);display:block}
+#hand .slot:last-child{flex-shrink:0}
+#hand button.c:hover,#hand button.c:focus-visible{transform:translateY(-12px);background:var(--card)}
+#hand .off{filter:brightness(.62)}
+#hand .aside{margin-left:14px}
+.lobby{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px 18px;text-align:center}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
+.seats button,.seats div{min-height:64px;border-radius:12px;background:#0004;display:grid;align-content:center;justify-items:center;padding:8px;font-weight:600}
+.seats small{color:var(--soft);font-weight:400;font-size:14px}
+input[type=text]{font-size:16px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#0004;padding:6px 14px;width:200px;max-width:100%}
+.end{text-align:center;display:grid;gap:6px;justify-items:center;width:100%}
+.end h2{font-size:30px}
+dialog{color:var(--ink);background:var(--deep);border:0;border-radius:16px;max-width:min(560px,92vw);max-height:86%;padding:22px;box-shadow:0 10px 50px #000a}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:30px;margin-bottom:12px}dialog dt{font-weight:600;color:var(--brass);margin-top:10px}dialog dd{margin:0}
+dialog .row{margin-top:18px}
+@media(max-height:620px){#mid{padding:2px 8px}#say{min-height:0}#hand{padding-top:12px}.seat .minis{display:none}}
+</style>
+</head>
+<body>
+<div id="app"><div id="felt">
+  <div id="net" role="status" hidden></div>
+  <section id="home">
+    <div class="fan" id="fan" aria-hidden="true"></div>
+    <h1>Twenty-nine</h1>
+    <div class="row"><button class="go" id="solo">Play against bots</button><button id="friends" hidden>Play with friends</button><button id="resume" hidden>Resume match</button></div>
+    <p id="note">You and a partner against two others. Bid, hide the trump, win the points.</p>
+    <details><summary>House rules</summary><div id="rules"></div></details>
+    <button id="how">How to play</button>
+  </section>
+  <section id="lobby" class="lobby" hidden></section>
+  <div id="top" hidden><div class="six" id="us"></div><div id="deal"></div><div class="six" id="them"></div><button id="menu">Menu</button></div>
+  <div id="mid" hidden>
+    <div class="seat" id="n" style="grid-area:n"></div><div class="seat" id="w" style="grid-area:w"></div>
+    <div id="trick"><div id="toast" role="status"></div><div id="pile"></div></div>
+    <div class="seat" id="e" style="grid-area:e"></div>
+  </div>
+  <div id="me" hidden><div id="say" aria-live="polite"></div><div id="panel"></div><div id="hand"></div></div>
+</div></div>
+<dialog id="help">
+  <h2>How to play</h2>
+  <dl>
+    <dt>Goal</dt><dd>Partners sit opposite. The bidding team must win its bid in card points. First to +6 wins the match; −6 loses it.</dd>
+    <dt>Cards, high to low</dt><dd>J (3 points), 9 (2), A (1), 10 (1), K, Q, 8, 7. Gold dots show the points. The pack holds 28.</dd>
+    <dt>Bidding</dt><dd>You bid from 16 to 28 on your first four cards. The winner picks a hidden trump.</dd>
+    <dt>Trump</dt><dd>Follow suit if you can. If you can't, you may ask to see the trump. You must then play a trump if you hold one. Cards played before that have no trump power.</dd>
+    <dt>Pair</dt><dd>King and queen of trump in one hand. After the trump is shown, declare it when your team wins a trick and has at least 1 point. You have until you next play a card. It moves the target by 4, within 16 to 28.</dd>
+    <dt>Double and redouble</dt><dd>Defenders may double after the trump is picked. Bidders may redouble. The hand is then worth 2 or 4.</dd>
+    <dt>Seventh card and joker</dt><dd>The bidder can let their seventh card set the trump. It stays aside until shown. A joker means no trump.</dd>
+    <dt>Single hand</dt><dd>Play alone, without a trump, and win all eight tricks. It is worth 3 either way.</dd>
+  </dl>
+  <div class="row"><button class="go" id="closeHelp">Close</button><button id="quit" hidden>Leave table</button></div>
+</dialog>
+<script type="module">/*APP*/</script>
+</body>
+</html>

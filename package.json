@@ -1,0 +1,22 @@
+{
+  "name": "twentynine",
+  "version": "1.0.0",
+  "description": "The 29 card game: solo against bots, or online with friends",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc -p . && tsx --test tests/engine.test.ts",
+    "test:online": "BROKER='{\"host\":\"localhost\",\"port\":9000}' OUT=dist/test node build.mjs && python3 tests/online.py"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "peer": "^1.0.2",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  }
+}
