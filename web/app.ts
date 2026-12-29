@@ -581,9 +581,9 @@ function readRules(): Rules {
   function paint(theme: string): void {
     store.set('29-theme', theme);
     document.documentElement.dataset.theme = theme;
-    $('themes').innerHTML = [['', 'Green'], ['blue', 'Blue']].map(([t, name]) => `<button class="swatch" data-theme="${t}" aria-pressed="${t === theme}">${name}</button>`).join('');
+    $('themes').innerHTML = [['green', 'Green'], ['blue', 'Blue']].map(([t, name]) => `<button class="swatch" data-theme="${t}" aria-pressed="${t === theme}">${name}</button>`).join('');
   }
-  paint(store.get<string>('29-theme') ?? '');
+  paint(store.get<string>('29-theme') ?? 'green');
   drawBots();
   phone?.Plugins?.App?.addListener('backButton', () => {
     if (help.open) help.close();
