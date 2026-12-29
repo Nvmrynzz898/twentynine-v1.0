@@ -7,7 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@600;800&family=Hind:wght@400;600&display=swap">
 <style>
-:root{color-scheme:dark;--felt:#0e4d38;--deep:#083325;--rail:#4a2815;--rail2:#2c160a;--ink:#f6f1df;--soft:#b9d3c4;--brass:#f0bf4c;--card:#fffdf5;--red:#c3202f;--black:#17201c}
+:root{color-scheme:dark;--felt:#0e4d38;--deep:#083325;--rail:#4a2815;--rail2:#2c160a;--ink:#f6f1df;--soft:#b9d3c4;--brass:#f0bf4c;--card:#fffdf5;--red:#c3202f;--black:#17201c;--felt1:#187454;--back:#a52a3a;--back2:#8d1c2c}
+html[data-theme=blue]{--felt1:#1d4f86;--felt:#123a66;--deep:#0b2342;--soft:#bccde4;--back:#2b5fa8;--back2:#1f4a8a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--rail2);color:var(--ink);font:16px/1.45 Hind,system-ui,sans-serif;overflow:hidden}
@@ -24,7 +25,7 @@ button.go:hover{background:#ffd573}
 
 /* Table */
 #app{height:100%;max-width:1100px;margin:auto;padding:8px;background:linear-gradient(var(--rail),var(--rail2))}
-#felt{height:100%;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,#187454,var(--felt) 45%,var(--deep));box-shadow:inset 0 0 0 2px #0005,inset 0 6px 24px #0007}
+#felt{height:100%;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,var(--felt1),var(--felt) 45%,var(--deep));box-shadow:inset 0 0 0 2px #0005,inset 0 6px 24px #0007}
 
 /* Cards */
 .c{--w:clamp(62px,13vmin,100px);width:var(--w);aspect-ratio:5/7;flex:none;position:relative;padding:0;min-height:0;border-radius:calc(var(--w)*.1);background:var(--card);color:var(--black);box-shadow:0 1px 0 #0003,0 3px 8px #0006;display:block;text-align:left}
@@ -37,7 +38,7 @@ button.go:hover{background:#ffd573}
 .c .d{position:absolute;left:9%;bottom:6%;display:flex;gap:2px}
 .c .d i{width:calc(var(--w)*.085);aspect-ratio:1;border-radius:50%;background:#d9971a}
 .c svg{display:block;width:100%;fill:currentColor}
-.c.back{background:repeating-linear-gradient(45deg,#8d1c2c 0 5px,#a52a3a 5px 10px);border:4px solid var(--card)}
+.c.back{background:repeating-linear-gradient(45deg,var(--back2) 0 5px,var(--back) 5px 10px);border:4px solid var(--card)}
 
 /* Home */
 #home{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:22px;padding:24px 18px;text-align:center}
@@ -75,13 +76,18 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 .seat.on .who{background:var(--brass);color:#2a1a02}
 .seat .say{color:var(--soft);min-height:17px}
 .seat .minis{display:flex;height:22px}
-.seat .minis i{width:15px;height:21px;border-radius:2px;margin-right:-8px;background:#a52a3a;border:1.5px solid var(--card)}
+.seat .minis i{width:15px;height:21px;border-radius:2px;margin-right:-8px;background:var(--back);border:1.5px solid var(--card)}
 #trick{grid-area:t;position:relative}
 #trick .c{position:absolute;left:50%;top:50%;margin:calc(var(--w)*-.7) 0 0 calc(var(--w)*-.5)}
 #trick .p0{transform:translate(0,52%)}#trick .p1{transform:translate(86%,0) rotate(5deg)}#trick .p2{transform:translate(0,-52%)}#trick .p3{transform:translate(-86%,0) rotate(-5deg)}
 #trick .new{animation:drop .18s ease-out}
 #trick .win{box-shadow:0 0 0 4px var(--brass),0 4px 12px #0008;z-index:2}
 @keyframes drop{from{opacity:0;scale:1.25}}
+/* The won trick waits, then slides to its winner. translate leaves the .p0 to .p3 transforms alone. */
+#pile.sweep0{--to:0 34vh}#pile.sweep1{--to:min(38vw,420px) 0}#pile.sweep2{--to:0 -30vh}#pile.sweep3{--to:max(-38vw,-420px) 0}
+#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .c{animation:drop 0s,sweep .35s .75s ease-in forwards}
+#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .new{animation-duration:.18s,.35s}
+@keyframes sweep{to{translate:var(--to);scale:.6;opacity:0}}
 #toast{position:absolute;left:50%;top:0;translate:-50% 0;z-index:5;background:var(--brass);color:#2a1a02;font-weight:600;padding:6px 16px;border-radius:18px;text-align:center;width:max-content;max-width:92%;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 
@@ -102,11 +108,33 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 #hand button.c:hover,#hand button.c:focus-visible{transform:translateY(-12px);background:var(--card)}
 #hand .off{filter:brightness(.62)}
 #hand .aside{margin-left:14px}
+#hand.deal .slot{animation:deal .28s ease-out backwards}
+#hand.deal .slot:nth-child(2){animation-delay:40ms}#hand.deal .slot:nth-child(3){animation-delay:80ms}#hand.deal .slot:nth-child(4){animation-delay:120ms}#hand.deal .slot:nth-child(5){animation-delay:160ms}#hand.deal .slot:nth-child(6){animation-delay:200ms}#hand.deal .slot:nth-child(7){animation-delay:240ms}#hand.deal .slot:nth-child(8){animation-delay:280ms}
+@keyframes deal{from{opacity:0;translate:0 -30vh;rotate:-12deg}}
 .lobby{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px 18px;text-align:center}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
 .seats button,.seats div{min-height:64px;border-radius:12px;background:#0004;display:grid;align-content:center;justify-items:center;padding:8px;font-weight:600}
 .seats small{color:var(--soft);font-weight:400;font-size:14px}
 input[type=text]{font-size:16px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#0004;padding:6px 14px;width:200px;max-width:100%}
+
+/* Players, live tables, settings */
+.av{display:inline-grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;overflow:hidden;vertical-align:middle;background:var(--card);color:var(--black);font:800 17px/1 Rokkitt,Georgia,serif}
+.av svg,.avs svg{display:block;width:100%;height:100%;border-radius:50%}
+.seats button .av,.seats div .av{min-height:0;padding:0;margin-bottom:4px}
+.live{display:grid;gap:8px;width:min(100%,420px);text-align:left}
+.live>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-content:center;align-items:center;min-height:64px;padding:8px 14px;border-radius:12px;background:#0004}
+.live b{font-weight:600;overflow-wrap:anywhere}.live small{grid-column:1;color:var(--soft);font-size:14px}
+.live button{grid-area:1/2/span 2}
+.edit{display:grid;gap:12px;justify-items:center;width:min(100%,420px);padding:14px;border-radius:12px;background:#0004}
+.avs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.avs button{width:44px;height:44px;padding:5px;border-radius:50%;background:none;display:grid;place-items:center}
+.avs button:hover{background:#ffffff2e}.avs .av{width:34px;height:34px}
+.avs [aria-pressed=true],.swatch[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--brass)}
+button.small{padding:0 12px;border:solid #0000;border-width:5px 0;border-radius:10px/15px;background-clip:padding-box;font-size:14px;white-space:nowrap}
+.swatch{display:inline-flex;align-items:center;gap:8px}
+.swatch[data-theme]::before{content:"";width:20px;height:20px;border-radius:50%;background:#187454;border:2px solid var(--card)}.swatch[data-theme=blue]::before{background:#1d4f86}
+@media(max-width:460px){.avs{max-width:200px}}
+
 .end{text-align:center;display:grid;gap:6px;justify-items:center;width:100%}
 .end h2{font-size:30px}
 dialog{color:var(--ink);background:var(--deep);border:0;border-radius:16px;max-width:min(560px,92vw);max-height:86%;padding:22px;box-shadow:0 10px 50px #000a}
