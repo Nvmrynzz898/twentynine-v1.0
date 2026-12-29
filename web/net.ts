@@ -1,7 +1,8 @@
 // Browser-to-browser play. The host's page runs the table; friends connect straight to it.
 // PeerJS's free public service only introduces the browsers to each other.
-import { DataConnection, Peer, PeerOptions } from 'peerjs';
+import { Peer, PeerOptions } from 'peerjs';
 import { Link, SILENT, Saved, Table, isAvatar } from '../engine/table';
+import { callHost, hasPost, takeCalls } from './post';
 
 declare const BROKER: PeerOptions; // set by the build; empty means PeerJS's own service
 declare const RELAY: string; // set by the build: address of the key route in server/worker.ts, or empty for none
@@ -20,8 +21,8 @@ const idFor = (code: string): string => `twentynine-${code}`;
 const GIVE_UP = 180_000;
 
 /**
- * Many networks block direct connections, above all between countries. Then the browsers need a
- * relay (TURN) in the middle. Its keys are short-lived, so they are fetched, never built in.
+ * Many networks block direct connections, above all between countries. Then messages go through our
+ * server (web/post.ts). Where a TURN key is set up, that relay gets a try first. Its keys are short-lived, so they are fetched, never built in.
  * PeerJS reads `config` afresh for every new connection, so a refresh here reaches a host's open table.
  */
 const settings: PeerOptions = { ...BROKER };
@@ -29,11 +30,12 @@ const REFRESH = 3_600_000;
 let freshAt = -Infinity;
 async function relays(): Promise<PeerOptions> {
   if (RELAY && Date.now() - freshAt > REFRESH) {
+    freshAt = Date.now() - REFRESH + 60_000; // after a failure, wait a minute
     try {
       const r = await fetch(RELAY, { signal: AbortSignal.timeout(4000) });
       const { iceServers } = await r.json();
-      if (r.ok && Array.isArray(iceServers) && iceServers.length) {
-        settings.config = Object.assign(settings.config ?? {}, { iceServers });
+      if (r.ok && Array.isArray(iceServers)) {
+        if (iceServers.length) settings.config = Object.assign(settings.config ?? {}, { iceServers });
         freshAt = Date.now();
       }
     } catch { /* keep the last keys, or PeerJS's own relays */ }
@@ -63,8 +65,22 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
   let peer: Peer | null = null;
   let hiddenAt = 0;
   const table = new Table(saved, (r) => alive && h.keep(r));
-  const links = new Map<DataConnection, Link>();
+  const links = new Map<{ close(): void }, Link>();
   const sleep = stayAwake();
+
+  /** Seat a new line at the table's door, however it got here. */
+  const answer = (c: { close(): void }, send: (m: unknown) => void): { got(m: any): void; gone(): void } => {
+    const link: Link = { token: null, seen: Date.now(), send, close: () => c.close() };
+    links.set(c, link);
+    return {
+      got: (m) => { if (JSON.stringify(m)?.length < 600) table.message(link, m); },
+      gone: () => {
+        links.delete(c);
+        table.closed(link);
+      },
+    };
+  };
+  const post = hasPost ? takeCalls(saved.code, me.token, (send, close) => answer({ close }, send)) : null;
 
   const listen = async (): Promise<void> => {
     const options = await relays();
@@ -72,27 +88,15 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
     const p = (peer = new Peer(idFor(saved.code), options));
     p.on('open', () => h.status(''));
     p.on('connection', (c) => {
-      const link: Link = {
-        token: null,
-        seen: Date.now(),
-        send: (m) => { if (c.open) void c.send(m); },
-        close: () => c.close(),
-      };
-      links.set(c, link);
-      c.on('data', (m) => {
-        if (JSON.stringify(m)?.length < 600) table.message(link, m);
-      });
-      const gone = (): void => {
-        links.delete(c);
-        table.closed(link);
-      };
+      const { got, gone } = answer(c, (m) => { if (c.open) void c.send(m); });
+      c.on('data', got);
       c.on('close', gone);
       c.on('error', gone);
     });
     p.on('disconnected', () => setTimeout(() => alive && p === peer && !p.destroyed && p.disconnected && p.reconnect(), 1500));
     p.on('error', (e) => {
       if (!alive || p !== peer || e.type === 'peer-unavailable') return;
-      h.status('Friends can’t join right now. Retrying…');
+      if (!post) h.status('Friends can’t join right now. Retrying…');
       if (p.destroyed || e.type === 'unavailable-id') {
         peer = null;
         p.destroy();
@@ -111,6 +115,7 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
     }
   }, 3000);
   const back = (): void => {
+    if (document.visibilityState === 'visible') post?.check();
     if (document.visibilityState !== 'visible') hiddenAt = Date.now();
     else if (!peer) return; // a new line is already on its way
     else if (Date.now() - hiddenAt > 15_000 && table.guests() < 1) {
@@ -144,6 +149,7 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
       clearInterval(beat);
       document.removeEventListener('visibilitychange', back);
       sleep();
+      post?.stop();
       setTimeout(() => peer?.destroy(), 400); // let the goodbye out first
     },
   };
@@ -151,8 +157,9 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
 
 export function join(code: string, me: { token: string; name: string }, h: Handlers): Line {
   let alive = true;
-  let peer: Peer | null = null;
-  let line: DataConnection | null = null;
+  let hangUp: (() => void) | null = null; // ends the current try
+  let line: { send(m: unknown): void } | null = null;
+  let byPost = false; // which way to try next
   let heard = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let answered = false; // the host replied, so only the network can be in the way
@@ -163,50 +170,63 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
     clearTimeout(timer);
     clearInterval(beat);
     sleep();
-    setTimeout(() => peer?.destroy(), 400);
+    setTimeout(() => hangUp?.(), 400);
   };
   const retry = (): void => {
     if (!alive) return;
     clearTimeout(timer);
+    if (!line) byPost = hasPost && !byPost; // a way that worked gets the next try too
     line = null;
-    peer?.destroy();
-    peer = null;
+    const end = hangUp;
+    hangUp = null;
+    end?.();
     if (Date.now() - heard > GIVE_UP) {
       stop();
       return h.message({ t: 'bye', why: answered
         ? 'Your network or the host’s blocks the connection. Try other Wi-Fi or mobile data, then tap the link again.'
         : 'Could not reach the table. Ask the host to keep the game open, then tap the link again.' });
     }
-    h.status(answered ? 'Found the host, but the network blocks the connection. Retrying…' : 'Waiting for the host…');
-    timer = setTimeout(connect, 2000);
+    h.status(answered && hasPost ? 'Found the host. Trying another way…' : answered ? 'Found the host, but the network blocks the connection. Retrying…' : 'Waiting for the host…');
+    timer = setTimeout(connect, byPost ? 200 : 2000);
+  };
+  const opened = (send: (m: unknown) => void): void => {
+    clearTimeout(timer);
+    line = { send };
+    answered = false;
+    heard = Date.now();
+    h.status('');
+    send({ t: 'hello', ...me });
+  };
+  const got = (m: any): void => {
+    if (!safe(m)) return;
+    heard = Date.now();
+    spy(m);
+    if (m.t === 'bye') stop();
+    if (m.t !== 'pong') h.message(m);
   };
   const connect = async (): Promise<void> => {
+    if (byPost) {
+      const end = (): void => call.close();
+      const mine = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (alive && hangUp === end) f(...a); };
+      const call = callHost(code, { open: mine(() => opened((m) => call.send(m))), got: mine(got), gone: mine(retry) });
+      hangUp = end;
+      timer = setTimeout(mine(retry), 10_000);
+      return;
+    }
     const options = await relays();
-    if (!alive || peer) return;
+    if (!alive || hangUp) return;
     answered = false;
-    const p = (peer = new Peer(options));
-    const mine = (f: () => void) => () => { if (alive && p === peer) f(); };
-    timer = setTimeout(mine(retry), 15_000);
+    const p = new Peer(options);
+    const end = (hangUp = () => p.destroy());
+    const mine = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (alive && hangUp === end) f(...a); };
+    timer = setTimeout(mine(retry), hasPost ? 9000 : 15_000);
     p.on('error', mine(retry));
     p.on('open', mine(() => {
       const c = p.connect(idFor(code), { reliable: true });
       const pc = c.peerConnection;
       pc.addEventListener('signalingstatechange', mine(() => { if (pc.remoteDescription) answered = true; }));
-      c.on('open', mine(() => {
-        clearTimeout(timer);
-        line = c;
-        answered = false;
-        heard = Date.now();
-        h.status('');
-        void c.send({ t: 'hello', ...me });
-      }));
-      c.on('data', (m: any) => {
-        if (!alive || p !== peer || !safe(m)) return;
-        heard = Date.now();
-        spy(m);
-        if (m.t === 'bye') stop();
-        if (m.t !== 'pong') h.message(m);
-      });
+      c.on('open', mine(() => opened((m) => { if (c.open) void c.send(m); })));
+      c.on('data', mine(got));
       c.on('close', mine(retry));
       c.on('error', mine(retry));
     }));
@@ -214,14 +234,14 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
   const beat = setInterval(() => {
     if (!line) return;
     if (Date.now() - heard > SILENT) retry();
-    else if (line.open) void line.send({ t: 'ping' });
+    else line.send({ t: 'ping' });
   }, 3500);
   void connect();
 
   return {
-    tell: (m) => { if (line?.open) void line.send(m); },
+    tell: (m) => { line?.send(m); },
     leave() {
-      if (line?.open) void line.send({ t: 'leave' });
+      line?.send({ t: 'leave' });
       stop();
     },
   };

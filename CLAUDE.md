@@ -20,3 +20,5 @@ The 29 card game as one static page. The host's browser runs an online table; fr
 - Names come from other people: `clean()` on arrival, `esc()` before they reach HTML.
 - Saved games in localStorage have no migration. New fields must be optional.
 - Online play must keep working by link when `SERVER` in `build.mjs` is empty or down.
+- Friends reach the host directly (PeerJS) or, when that fails, through `server/post.ts`. Both ways end at `Table.message`; test both with `npm run test:relay`.
+- Migrations in `server/wrangler.toml` are permanent once deployed: only ever add a new tag.
