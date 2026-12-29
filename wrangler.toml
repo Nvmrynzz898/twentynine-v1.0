@@ -1,5 +1,5 @@
 name = "twentynine29" # must match the project in the Cloudflare dashboard
-main = "worker.ts"
+main = "server/worker.ts"
 compatibility_date = "2026-12-01"
 # Optional secrets for an extra relay, set in the dashboard or with `wrangler secret put`: TURN_KEY_ID, TURN_API_TOKEN
 
