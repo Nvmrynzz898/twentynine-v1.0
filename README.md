@@ -39,6 +39,8 @@ Optional: Cloudflare's paid-plan relay (TURN) is tried first if the Worker has t
 
 `npm run app` copies the game into `android/`. GitHub builds a test APK for each change: open the **android** run under Actions and download `twentynine-debug`. Test APKs are signed differently each time, so remove the old one before installing the next.
 
+A tag such as `test-1` puts the test APK on a public release page, so friends need no GitHub account.
+
 A tag such as `v1.0.0` publishes a signed APK. It needs the repository secrets `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Back up the signing key: without it, nobody can update the app.
 
 ## Change things

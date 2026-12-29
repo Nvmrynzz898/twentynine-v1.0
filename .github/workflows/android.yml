@@ -14,7 +14,7 @@ on:
       - .github/workflows/android.yml
   push:
     branches: ['claude/**']
-    tags: ['v*']
+    tags: ['v*', 'test-*']
     paths: *paths # not applied to tags
 permissions:
   contents: read
@@ -42,8 +42,36 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  # A tag such as test-1 puts the test app on a public page, so friends need no GitHub account.
+  test-release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'test-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .node-version }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run app
+      - run: ./gradlew assembleDebug
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk twentynine-test.apk
+          gh release create "$GITHUB_REF_NAME" twentynine-test.apk --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Twenty-nine test app ($GITHUB_REF_NAME)" \
+            --notes "For Android. Tap twentynine-test.apk below, then allow the install. This is a test version: uninstall it before installing a newer one, and pick a new name then."
+
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
