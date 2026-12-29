@@ -4,6 +4,7 @@ import { DataConnection, Peer, PeerOptions } from 'peerjs';
 import { Link, SILENT, Saved, Table } from '../engine/table';
 
 declare const BROKER: PeerOptions; // set by the build; empty means PeerJS's own service
+declare const RELAY: string; // set by the build: address of relay/worker.ts, or empty for none
 declare const TEST: boolean;
 /** In the test build only: copy out everything this browser is told, for the leak check. */
 const spy = (m: any): void => { if (TEST && m?.t === 'view') (window as any).__got(JSON.stringify(m.view)); };
@@ -17,6 +18,28 @@ export interface Line { tell(m: unknown): void; leave(): void }
 
 const idFor = (code: string): string => `twentynine-${code}`;
 const GIVE_UP = 180_000;
+
+/**
+ * Many networks block direct connections, above all between countries. Then the browsers need a
+ * relay (TURN) in the middle. Its keys are short-lived, so they are fetched, never built in.
+ * PeerJS reads `config` afresh for every new connection, so a refresh here reaches a host's open table.
+ */
+const settings: PeerOptions = { ...BROKER };
+const REFRESH = 3_600_000;
+let freshAt = -Infinity;
+async function relays(): Promise<PeerOptions> {
+  if (RELAY && Date.now() - freshAt > REFRESH) {
+    try {
+      const r = await fetch(RELAY, { signal: AbortSignal.timeout(4000) });
+      const { iceServers } = await r.json();
+      if (r.ok && Array.isArray(iceServers) && iceServers.length) {
+        settings.config = Object.assign(settings.config ?? {}, { iceServers });
+        freshAt = Date.now();
+      }
+    } catch { /* keep the last keys, or PeerJS's own relays */ }
+  }
+  return settings;
+}
 
 /** Keep the screen on: a sleeping phone drops the table. */
 function stayAwake(): () => void {
@@ -37,14 +60,16 @@ function stayAwake(): () => void {
 
 export function host(saved: Saved, me: { token: string; name: string }, h: Handlers): Line {
   let alive = true;
-  let peer: Peer;
+  let peer: Peer | null = null;
   let hiddenAt = 0;
   const table = new Table(saved, (r) => alive && h.keep(r));
   const links = new Map<DataConnection, Link>();
   const sleep = stayAwake();
 
-  const listen = (): void => {
-    const p = (peer = new Peer(idFor(saved.code), BROKER));
+  const listen = async (): Promise<void> => {
+    const options = await relays();
+    if (!alive || peer) return;
+    const p = (peer = new Peer(idFor(saved.code), options));
     p.on('open', () => h.status(''));
     p.on('connection', (c) => {
       const link: Link = {
@@ -69,14 +94,16 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
       if (!alive || p !== peer || e.type === 'peer-unavailable') return;
       h.status('Friends can’t join right now. Retrying…');
       if (p.destroyed || e.type === 'unavailable-id') {
+        peer = null;
         p.destroy();
-        setTimeout(() => alive && p === peer && listen(), 2500);
+        setTimeout(listen, 2500);
       }
     });
   };
-  listen();
+  void listen();
 
   const beat = setInterval(() => {
+    void relays();
     for (const [c, link] of links) if (Date.now() - link.seen > SILENT) {
       links.delete(c);
       table.closed(link);
@@ -85,13 +112,19 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
   }, 3000);
   const back = (): void => {
     if (document.visibilityState !== 'visible') hiddenAt = Date.now();
+    else if (!peer) return; // a new line is already on its way
     else if (Date.now() - hiddenAt > 15_000 && table.guests() < 1) {
       // The phone probably dropped the line while the page was away. Start a fresh one.
       const old = peer;
-      peer = null as unknown as Peer;
+      peer = null;
       old.destroy();
-      setTimeout(() => alive && !peer && listen(), 300);
-    } else if (peer.disconnected && !peer.destroyed) peer.reconnect();
+      setTimeout(listen, 300);
+    } else if (!peer.destroyed && (peer.open || peer.disconnected)) {
+      // Even a short trip to another app, to send the link, can kill the line to the broker without
+      // a word, and then nobody can find the table. Renew it. Connected friends are not affected.
+      peer.disconnect();
+      peer.reconnect();
+    }
   };
   document.addEventListener('visibilitychange', back);
 
@@ -122,6 +155,7 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
   let line: DataConnection | null = null;
   let heard = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let answered = false; // the host replied, so only the network can be in the way
   const sleep = stayAwake();
 
   const stop = (): void => {
@@ -139,21 +173,29 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
     peer = null;
     if (Date.now() - heard > GIVE_UP) {
       stop();
-      return h.message({ t: 'bye', why: 'Could not reach the table. Ask the host to keep the game open, then tap the link again.' });
+      return h.message({ t: 'bye', why: answered
+        ? 'Your network or the host’s blocks the connection. Try other Wi-Fi or mobile data, then tap the link again.'
+        : 'Could not reach the table. Ask the host to keep the game open, then tap the link again.' });
     }
-    h.status('Waiting for the host…');
+    h.status(answered ? 'Found the host, but the network blocks the connection. Retrying…' : 'Waiting for the host…');
     timer = setTimeout(connect, 2000);
   };
-  const connect = (): void => {
-    const p = (peer = new Peer(BROKER));
+  const connect = async (): Promise<void> => {
+    const options = await relays();
+    if (!alive || peer) return;
+    answered = false;
+    const p = (peer = new Peer(options));
     const mine = (f: () => void) => () => { if (alive && p === peer) f(); };
     timer = setTimeout(mine(retry), 15_000);
     p.on('error', mine(retry));
     p.on('open', mine(() => {
       const c = p.connect(idFor(code), { reliable: true });
+      const pc = c.peerConnection;
+      pc.addEventListener('signalingstatechange', mine(() => { if (pc.remoteDescription) answered = true; }));
       c.on('open', mine(() => {
         clearTimeout(timer);
         line = c;
+        answered = false;
         heard = Date.now();
         h.status('');
         void c.send({ t: 'hello', ...me });
@@ -174,7 +216,7 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
     if (Date.now() - heard > SILENT) retry();
     else if (line.open) void line.send({ t: 'ping' });
   }, 3500);
-  connect();
+  void connect();
 
   return {
     tell: (m) => { if (line?.open) void line.send(m); },

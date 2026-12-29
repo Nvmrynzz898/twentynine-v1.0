@@ -25,6 +25,7 @@
     "engine",
     "bots",
     "web",
+    "relay",
     "tests"
   ]
 }

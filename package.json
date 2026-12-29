@@ -5,11 +5,13 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc -p . && tsx --test tests/engine.test.ts",
-    "test:online": "BROKER='{\"host\":\"localhost\",\"port\":9000}' OUT=dist/test node build.mjs && python3 tests/online.py"
+    "test:online": "BROKER='{\"host\":\"localhost\",\"port\":9000}' OUT=dist/test node build.mjs && python3 tests/online.py",
+    "test:relay": "python3 tests/relay.py"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "node-turn": "^0.0.6",
     "peer": "^1.0.2",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2"

@@ -22,6 +22,17 @@ Good to know:
 - Friends connect straight to the host, so their devices can see each other's network address.
 - Browsers find each other through [PeerJS](https://peerjs.com)'s free public service. If it is down, or a network blocks direct connections, joining can fail. Playing against bots still works.
 
+## The relay
+
+Many networks block direct connections, above all between countries. Then friends need a relay (TURN) in the middle. `relay/worker.ts` hands out short-lived keys for Cloudflare's.
+
+1. In a Cloudflare account, open Realtime and create a TURN key.
+2. In `relay`, run `npx wrangler deploy`.
+3. Save the two secrets: `npx wrangler secret put TURN_KEY_ID` and `npx wrangler secret put TURN_API_TOKEN`.
+4. Put the Worker's address in `RELAY` in `build.mjs`, then run `npm run build` and commit `docs`.
+
+Until `RELAY` is set, the game uses PeerJS's free shared relays, which may not work.
+
 ## Change things
 
 | What | Where |
@@ -38,3 +49,4 @@ Run `npm install` once, then `npm run build`. GitHub Pages serves the `docs` fol
 - `npm run check`: the rule tests.
 - `npx tsx tests/arena.ts 100 simple`: the hard bot against a simple one.
 - `npm run test:online`: four browsers at one table. Needs Python with Playwright.
+- `npm run test:relay`: joining on a blocked network, and after the host's phone was away.
