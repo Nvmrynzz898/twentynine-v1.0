@@ -28,7 +28,7 @@ Good to know:
 
 A small Cloudflare Worker in `server/` does two jobs. It keeps names, friendships and the list of live tables. It also passes messages between players when a network blocks direct connections, as often happens between countries. Those messages are encrypted in the players' browsers. The free plan is enough, with no card.
 
-1. In Cloudflare, open **Workers & Pages** and import this repository. Name it `twentynine`, set the root directory to `server` and the deploy command to `npx wrangler deploy`.
+1. In Cloudflare, open **Workers & Pages** and import this repository. Name it as in `server/wrangler.toml`, set the root directory to `server` and the deploy command to `npx wrangler deploy`.
 2. Put the Worker's address in `SERVER` in `build.mjs`, then run `npm run build` and commit `docs`.
 
 Until `SERVER` is set, there is no friends list, and friends on blocked networks may not get in.

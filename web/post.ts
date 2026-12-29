@@ -2,7 +2,7 @@
 // Host and friend agree on a key that never leaves their browsers, so the server passes sealed letters.
 
 declare const POST: string; // set by the build: the server's address, or empty for none
-export const hasPost = !!POST;
+export const hasPost = typeof POST === 'string' && !!POST; // unit tests run without a build
 
 type Raw = { d?: unknown; i?: unknown; on?: unknown; end?: unknown };
 const b64 = (b: ArrayBuffer): string => btoa(Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join(''));
