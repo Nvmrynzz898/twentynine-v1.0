@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.nvmrynzz898.twentynine",
+  "appName": "Twenty-nine",
+  "webDir": "dist/app",
+  "backgroundColor": "#2c160a",
+  "plugins": { "SystemBars": { "style": "DARK", "insetsHandling": "native" } },
+  "server": { "androidScheme": "https" }
+}
