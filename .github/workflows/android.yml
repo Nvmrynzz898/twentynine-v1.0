@@ -13,7 +13,7 @@ on:
       - .node-version
       - .github/workflows/android.yml
   push:
-    branches: ['claude/**']
+    branches: [main, 'claude/**']
     tags: ['v*']
     paths: *paths # not applied to tags
 permissions:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
   debug:
-    if: github.ref_type != 'tag'
+    if: github.ref_type != 'tag' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -42,8 +42,37 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  # Every merge refreshes the test app on a public page, so friends need no GitHub account.
+  test-release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .node-version }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run app
+      - run: ./gradlew assembleDebug
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk twentynine-test.apk
+          gh release view test --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create test --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Twenty-nine test app" \
+              --notes "For Android. Tap twentynine-test.apk below, then allow the install. This is a test version: uninstall it before installing a newer one, and pick a new name then."
+          gh release upload test twentynine-test.apk --clobber --repo "$GITHUB_REPOSITORY"
+
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
