@@ -5,12 +5,15 @@ import {
 } from '../engine/rules';
 import { Action, State, View, act, actors, canPair, minBid, newMatch, viewFor } from '../engine/state';
 import { Thinker } from '../bots/hard';
-import type { Saved } from '../engine/table';
+import { BOTS, Saved } from '../engine/table';
+import { AVATARS } from './avatars';
+import * as pals from './friends';
 import { host, join } from '#net'; // web/net.ts, or a stub in the solo page
 
 declare const ONLINE: boolean; // set by the build
 
-interface Player { name: string; bot: boolean; on: boolean }
+interface Player { name: string; bot: boolean; on: boolean; avatar: number | null }
+interface Bot { name: string; avatar: number }
 interface Session { send(a: Action): void; leave(): void }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -24,6 +27,14 @@ const store = {
     try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ }
   },
 };
+
+// In the Android app the page is a local copy, so links must name the public one.
+const PAGE = 'https://nvmrynzz898.github.io/twentynine-v1.0/';
+const phone = (window as any).Capacitor;
+const inApp = !!phone?.isNativePlatform?.();
+
+const picture = (p: { name: string; avatar: number | null }): string =>
+  `<span class="av" aria-hidden="true">${p.avatar === null ? esc([...p.name][0] ?? '?') : AVATARS[p.avatar]?.svg ?? ''}</span>`;
 
 // ---------- Cards ----------
 const PATHS = [
@@ -49,6 +60,7 @@ let shownView: View | null = null;
 let busy = false; // a finished trick is on show
 let wish = 0; // the bid on the stepper
 let toastTimer = 0;
+let dealt = false; // new cards just arrived
 
 function screen(which: 'home' | 'lobby' | 'table'): void {
   $('home').hidden = which !== 'home';
@@ -113,12 +125,13 @@ function draw(v: View, trickOverride?: View['lastTrick']): void {
     if (p && !p.bot && !p.on) say = 'Away';
     const el = $(id);
     el.className = `seat${live && showing === s ? ' on' : ''}`;
-    el.innerHTML = `<span class="who">${esc(p?.name ?? '')}</span><span class="minis" aria-label="${v.counts[s]} cards">${'<i></i>'.repeat(v.counts[s])}</span><span class="say">${say}</span>`;
+    el.innerHTML = `<span class="who">${p ? picture(p) : ''}${esc(p?.name ?? '')}</span><span class="minis" aria-label="${v.counts[s]} cards">${'<i></i>'.repeat(v.counts[s])}</span><span class="say">${say}</span>`;
   }
 
   // Trick
   const plays = trickOverride?.plays ?? v.trick;
   const best = trickOverride ? trickOverride.winner : plays.length ? trickWinner(plays) : -1;
+  $('pile').className = trickOverride ? `sweep${(best - v.seat + 4) & 3}` : '';
   $('pile').innerHTML = plays.map((p, i) =>
     cardHtml(p.card, `p${(p.seat - v.seat + 4) & 3}${i === plays.length - 1 && !(trickOverride && i < 2) ? ' new' : ''}${p.seat === best && (trickOverride || plays.length > 1) ? ' win' : ''}`)).join('');
 
@@ -137,6 +150,7 @@ function drawHand(v: View, locked: boolean): void {
   if (v.aside !== null) html.push(`<span class="slot aside" title="Your seventh card">${cardHtml(v.aside, 'off')}</span>`);
   const el = $('hand');
   const focused = (document.activeElement as HTMLElement | null)?.dataset?.card;
+  el.className = dealt ? 'deal' : '';
   el.innerHTML = html.join('');
   if (focused) el.querySelector<HTMLElement>(`[data-card="${focused}"]`)?.focus();
 }
@@ -219,7 +233,9 @@ function show(v: View): Promise<void> {
     }
     if (v.phase !== 'bid' || old?.handNo !== v.handNo) wish = 0;
     shownView = v;
+    dealt = !old || old.handNo !== v.handNo || old.dealer !== v.dealer || v.hand.length > old.hand.length + 1;
     draw(v);
+    dealt = false;
   }));
 }
 
@@ -237,6 +253,7 @@ function home(): void {
   game++;
   $('resume').hidden = !store.get('29-solo');
   screen('home');
+  drawLive();
 }
 
 // ---------- Solo ----------
@@ -244,7 +261,7 @@ function solo(saved: State | null): void {
   let s = saved ?? newMatch(readRules(), secureRandom, Math.floor(secureRandom() * 4) as Seat);
   let alive = true;
   let running = false;
-  players = ['You', 'Asha', 'Bimal', 'Chitra'].map((name, i) => ({ name, bot: i > 0, on: true }));
+  players = myBots().map((b, i) => (i ? { ...b, bot: true, on: true } : { name: 'You', avatar: null, bot: false, on: true }));
 
   async function loop(): Promise<void> {
     if (running) return;
@@ -287,7 +304,8 @@ async function think(v: View): Promise<Action> {
 }
 
 // ---------- Online ----------
-interface Room { t: 'room'; code: string; you: Seat; started: boolean; players: Player[] }
+interface Room { t: 'room'; code: string; title: string; host: boolean; you: Seat; started: boolean; players: Player[] }
+interface Pick { t: 'pick'; code: string; title: string; started: boolean; players: Player[]; taken?: boolean }
 let room: Room | null = null;
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -308,8 +326,13 @@ function online(code: string): void {
       if (m.t === 'room') {
         room = m;
         players = m.players;
+        if (m.host) pals.announce({ code: m.code, title: m.title, seats: players.map((p) => (p.bot ? null : p.name)) });
+        pals.sitAt(m.code);
         if (!m.started) { screen('lobby'); lobby(); }
         else if (shownView && !busy) draw(shownView);
+      } else if (m.t === 'pick') {
+        screen('lobby');
+        pickSeat(m);
       } else if (m.t === 'view') {
         screen('table');
         void show(m.view);
@@ -331,6 +354,9 @@ function online(code: string): void {
       ended = true;
       line?.leave();
       room = null;
+      editing = null;
+      pals.announce(null);
+      pals.sitAt(null);
       $('net').hidden = true;
       history.replaceState(null, '', location.pathname);
     },
@@ -347,35 +373,128 @@ function gone(why: string): void {
   $('note').textContent = why;
 }
 
+/** A friend who opened the table chooses where to sit. */
+function pickSeat(m: Pick): void {
+  const typed = $<HTMLInputElement>('name')?.value ?? store.get<string>('29-name') ?? '';
+  $('lobby').innerHTML = `<h2 class="big" style="font-size:36px">${esc(m.title)}</h2>
+    <p>${m.taken ? 'That seat was just taken. Pick another.' : `Pick a free seat. Partners share a column.${m.started ? ' The match is on, and you take over from a bot.' : ''}`}</p>
+    <label>Your name <input type="text" id="name" maxlength="14" autocomplete="nickname" value="${esc(typed)}"></label>
+    <div class="seats" id="pick">${m.players.map((p, s) => p.bot
+      ? `<button data-take="${s}">Free seat<small>Sit here</small></button>`
+      : `<div>${picture(p)}<span>${esc(p.name)}</span></div>`).join('')}</div>`;
+}
+
 function lobby(): void {
   const r = room!;
-  if ((document.activeElement as HTMLElement | null)?.id === 'name' && $('seats')) return void ($('seats').innerHTML = seatList(r));
-  $('lobby').innerHTML = `<h2 class="big" style="font-size:36px">Your table is open</h2>
-    <p>Send the link. One tap puts a friend at the table. The game runs on the host’s phone or computer, so the host must keep this page open.</p>
-    <div class="row"><button class="go" data-lobby="share">Share link</button><button data-lobby="start">Start game</button></div>
-    <div class="seats" id="seats">${seatList(r)}</div>
-    <label>Your name <input type="text" id="name" maxlength="14" autocomplete="nickname" value="${esc(r.players[r.you].name)}"></label>`;
+  if (!$('seats')) {
+    $('lobby').innerHTML = `<h2 class="big" style="font-size:36px" id="titled"></h2>
+      <p>${r.host ? 'Friends see this table in their app, or send them the link. Keep this page open: the game runs here.' : 'The host starts the game.'}</p>
+      ${r.host ? `<label>Table name <input type="text" id="title" maxlength="24" autocomplete="off" value="${esc(r.title)}"></label>` : ''}
+      <div class="row">${r.host ? '<button class="go" data-lobby="start">Start game</button>' : ''}<button data-lobby="share">Share link</button></div>
+      <div class="seats" id="seats"></div><div id="edit"></div>
+      <label>Your name <input type="text" id="name" maxlength="14" autocomplete="nickname" value="${esc(r.players[r.you].name)}"></label>`;
+  }
+  $('titled').textContent = r.title;
+  $('seats').innerHTML = seatList(r);
+  if (editing !== null && !r.players[editing].bot) edit(null, 'edit'); // someone sat there
 }
 function seatList(r: Room): string {
   // Partners share a column.
-  return [0, 1, 2, 3].map((s) => {
-    const p = r.players[s];
-    const side = teamOf(s) === teamOf(r.you) ? 'Your team' : 'Other team';
-    return p.bot ? `<button data-sit="${s}">Free seat<small>${side}. Tap to move here</small></button>`
-      : `<div>${esc(p.name)}<small>${s === r.you ? 'You' : side}</small></div>`;
+  return r.players.map((p, s) => {
+    const side = s === r.you ? 'You' : teamOf(s) === teamOf(r.you) ? 'Your team' : 'Other team';
+    const tools = p.bot ? `${r.host ? `<button class="small" data-edit="${s}">Edit</button>` : ''}<button class="small" data-sit="${s}">Sit</button>`
+      : s === r.you ? '' : bondButton(p.name);
+    return `<div${p.bot ? '' : ' data-who'}>${picture(p)}<span>${esc(p.name)}</span><small>${p.bot ? `Bot. ${side}` : side}</small><span class="row">${tools}</span></div>`;
   }).join('');
 }
 
+// ---------- Bots ----------
+let editing: number | null = null; // seat of the bot in the edit box
+let editPic = 0;
+/** My own bots, by seat. They fill solo games and new tables. */
+function myBots(): Bot[] {
+  const own = store.get<(Bot | null)[]>('29-bots');
+  return BOTS.map((b, i) => own?.[i] ?? b);
+}
+/** Open the edit box for one bot in the element `box`, or close it. */
+function edit(seat: number | null, box: string, b?: Bot): void {
+  editing = seat;
+  if (seat === null || !b) return void ($(box).innerHTML = '');
+  editPic = b.avatar;
+  $(box).innerHTML = `<div class="edit"><label>Bot’s name <input type="text" id="botName" maxlength="14" autocomplete="off" value="${esc(b.name)}"></label>
+    <div class="avs">${AVATARS.map((a, i) => `<button data-pic="${i}" aria-label="${a.name}" aria-pressed="${i === editPic}">${a.svg}</button>`).join('')}</div>
+    <div class="row"><button class="go" data-save>Save</button></div></div>`;
+  $(box).scrollIntoView({ block: 'nearest' });
+}
+/** Handle a tap in the edit box. True when it was one. */
+function editTap(b: HTMLElement, box: string, save: (seat: number, bot: Bot) => void): boolean {
+  if (b.dataset.pic) {
+    editPic = Number(b.dataset.pic);
+    for (const x of $(box).querySelectorAll<HTMLElement>('[data-pic]')) x.setAttribute('aria-pressed', String(x === b));
+  } else if (b.dataset.save !== undefined && editing !== null) {
+    save(editing, { name: $<HTMLInputElement>('botName').value.trim(), avatar: editPic });
+    edit(null, box);
+  } else return false;
+  return true;
+}
+function drawBots(): void {
+  $('bots').innerHTML = myBots().map((b, s) => (s ? `<button data-edit="${s}">${picture(b)}<span>${esc(b.name)}</span></button>` : '')).join('');
+}
+
+// ---------- Friends ----------
+const LABEL = { add: 'Add friend', accept: 'Accept friend', sent: 'Request sent', friend: 'Friend' };
+function bondButton(name: string): string {
+  const b = pals.bond(name);
+  if (b === 'add' || b === 'accept') return `<button class="small" data-bond="${b === 'add' ? 'ask' : 'accept'}" data-name="${esc(name)}">${LABEL[b]}</button>`;
+  return b ? `<small>${LABEL[b]}</small>` : '';
+}
+const row = (title: string, small: string, tools: string): string => `<div><span><b>${esc(title)}</b>${small && `<small>${esc(small)}</small>`}</span>${tools}</div>`;
+const bondTool = (t: string, name: string, label: string): string => `<button class="small" data-bond="${t}" data-name="${esc(name)}">${label}</button>`;
+
+/** The home screen's list: requests, open tables, friends. */
+function drawLive(): void {
+  if (!pals.hasServer) return;
+  const k = pals.known;
+  const open = $('live').querySelector('details')?.open;
+  $('live').innerHTML = !k ? `<p>${pals.trouble || (store.get('29-name') ? '' : 'Enter your name to see your friends’ tables.')}</p>` : `<div class="live">
+    ${k.asks.map((n) => row(n, 'Wants to be friends', bondTool('accept', n, 'Accept') + bondTool('refuse', n, 'No'))).join('')}
+    ${k.tables.map((t) => row(t.title, '', t.seats.includes(null) || t.seats.includes(k.name) ? `<button class="go" data-table="${esc(t.code)}">Join</button>` : '<small>Full</small>')).join('')}</div>
+    ${k.tables.length ? '' : `<p>${k.friends.length ? 'No live tables right now.' : 'Add friends when you share a table. Their live tables then show here.'}</p>`}
+    ${k.friends.length ? `<details${open ? ' open' : ''}><summary>Friends</summary><div class="live">${k.friends.map((f) => row(f.name, f.on ? 'Online' : '', bondTool('drop', f.name, 'Remove'))).join('')}</div></details>` : ''}`;
+}
+/** Others at my table, in the menu during play. */
+function drawFolk(): void {
+  const names = room ? room.players.filter((p, i) => !p.bot && i !== room!.you && pals.bond(p.name)).map((p) => p.name) : [];
+  $('folk').innerHTML = names.length ? `<h3>At this table</h3><div class="live">${names.map((n) => row(n, '', bondButton(n))).join('')}</div>` : '';
+}
+function bondTap(b: HTMLElement): boolean {
+  const t = b.dataset.bond as 'ask' | 'accept' | 'refuse' | 'drop' | undefined;
+  if (!t) return false;
+  if (t !== 'drop' || confirm(`Remove ${b.dataset.name} from your friends?`)) pals.tell({ t, name: b.dataset.name! });
+  return true;
+}
+/** One name everywhere: at the table and in the friends list. */
+function rename(raw: string): string {
+  const name = raw.replace(/\s+/g, ' ').trim();
+  store.set('29-name', name);
+  $<HTMLInputElement>('myname').value = name;
+  const key = store.get<string>('29-key') ?? crypto.randomUUID();
+  store.set('29-key', key);
+  pals.signIn(name, key);
+  return name;
+}
+
 async function share(b: HTMLElement): Promise<void> {
-  const url = location.href;
+  const url = inApp ? `${PAGE}#${room!.code}` : location.href;
   try {
-    if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Join my 29 table', url });
+    if (inApp) await phone.Plugins.Share.share({ title: 'Join my 29 table', url });
+    else if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Join my 29 table', url });
     else {
       await navigator.clipboard.writeText(url);
       b.textContent = 'Link copied';
     }
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') b.textContent = url;
+    if ((e as Error).name !== 'AbortError' && !/cancel/i.test((e as Error).message)) b.textContent = url;
   }
 }
 
@@ -399,7 +518,7 @@ function readRules(): Rules {
   $('solo').onclick = () => solo(null);
   $('resume').onclick = () => solo(store.get<State>('29-solo'));
   const help = $<HTMLDialogElement>('help');
-  $('how').onclick = $('menu').onclick = () => help.showModal();
+  $('how').onclick = $('menu').onclick = () => { drawFolk(); help.showModal(); };
   $('closeHelp').onclick = () => help.close();
   $('quit').onclick = () => { help.close(); home(); };
 
@@ -423,23 +542,61 @@ function readRules(): Rules {
   };
   $('lobby').onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
-    if (!b) return;
-    if (b.dataset.sit) lobbyTell({ t: 'sit', seat: Number(b.dataset.sit) });
-    else if (b.dataset.lobby === 'start') lobbyTell({ t: 'start' });
-    else if (b.dataset.lobby === 'share') void share(b);
+    if (!b || bondTap(b) || editTap(b, 'edit', (seat, bot) => lobbyTell({ t: 'bot', seat, ...bot }))) return;
+    const { sit, take, lobby: what, edit: seat } = b.dataset;
+    if (take) {
+      const name = rename($<HTMLInputElement>('name').value);
+      lobbyTell({ t: 'take', seat: Number(take) });
+      if (name) lobbyTell({ t: 'name', name });
+    } else if (sit) lobbyTell({ t: 'sit', seat: Number(sit) });
+    else if (seat) edit(Number(seat), 'edit', room!.players[Number(seat)] as Bot);
+    else if (what === 'start') lobbyTell({ t: 'start' });
+    else if (what === 'share') void share(b);
   };
   $('lobby').onchange = (e) => {
-    const name = (e.target as HTMLInputElement).value.trim();
-    store.set('29-name', name);
-    lobbyTell({ t: 'name', name });
+    const { id, value } = e.target as HTMLInputElement;
+    if (id === 'name') {
+      const name = rename(value);
+      if (room) lobbyTell({ t: 'name', name });
+    } else if (id === 'title') lobbyTell({ t: 'title', title: value });
   };
+
+  $('home').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (!b || bondTap(b)) return;
+    if (editTap(b, 'botEdit', (seat, bot) => {
+      const own = store.get<(Bot | null)[]>('29-bots') ?? [null, null, null, null];
+      own[seat] = { name: bot.name || BOTS[seat].name, avatar: bot.avatar };
+      store.set('29-bots', own);
+      drawBots();
+    })) return;
+    if (b.dataset.edit) edit(Number(b.dataset.edit), 'botEdit', myBots()[Number(b.dataset.edit)]);
+    else if (b.dataset.table) location.hash = b.dataset.table;
+    else if (b.dataset.theme !== undefined) paint(b.dataset.theme);
+  });
+  $('folk').onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (b) bondTap(b);
+  };
+  function paint(theme: string): void {
+    store.set('29-theme', theme);
+    document.documentElement.dataset.theme = theme;
+    $('themes').innerHTML = [['green', 'Green'], ['blue', 'Blue']].map(([t, name]) => `<button class="swatch" data-theme="${t}" aria-pressed="${t === theme}">${name}</button>`).join('');
+  }
+  paint(store.get<string>('29-theme') ?? 'green');
+  drawBots();
+  phone?.Plugins?.App?.addListener('backButton', () => {
+    if (help.open) help.close();
+    else if ($('home').hidden) help.showModal();
+    else phone.Plugins.App.exitApp();
+  });
 
   $('resume').hidden = !store.get('29-solo');
   if (ONLINE) {
     $('friends').hidden = false;
     $('friends').onclick = () => {
       const code = newCode();
-      const table: Saved = { code, rules: readRules(), seats: [null, null, null, null], game: null, at: Date.now() };
+      const table: Saved = { code, rules: readRules(), seats: [null, null, null, null], game: null, at: Date.now(), bots: myBots() };
       store.set('29-table', table);
       history.replaceState(null, '', `#${code}`);
       online(code);
@@ -452,6 +609,21 @@ function readRules(): Rules {
       online(code);
     };
     window.addEventListener('hashchange', follow);
+    $('who').hidden = $('live').hidden = !pals.hasServer;
+    $('paste').hidden = !inApp;
+    $('enter').onclick = () => {
+      const code = $<HTMLInputElement>('code').value.toUpperCase().match(/([A-Z2-9]{8})\s*$/)?.[1];
+      if (code) location.hash = code;
+      else $('note').textContent = 'That is not a table link.';
+    };
+    $('myname').onchange = () => rename($<HTMLInputElement>('myname').value);
+    pals.onChange(() => {
+      drawLive();
+      drawFolk();
+      if (room && !room.started && $('seats')) $('seats').innerHTML = seatList(room);
+    });
+    rename(store.get<string>('29-name') ?? '');
+    drawLive();
     follow();
   }
 }

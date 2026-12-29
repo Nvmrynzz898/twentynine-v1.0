@@ -33,14 +33,15 @@ with sync_playwright() as p:
     for i in range(4): listen(pg[i], i)
     pg[0].goto(BASE); pg[0].click('#friends'); pg[0].wait_for_selector('#seats')
     link = pg[0].url
-    # One click: friends only open the link.
-    for i in (1, 2): pg[i].goto(link); pg[i].wait_for_selector('#seats')
-    pg[0].wait_for_function("document.querySelectorAll('#seats div').length===3")
+    # Friends open the link and tap a seat.
+    for i, seat in ((1, 2), (2, 1)): pg[i].goto(link); pg[i].click(f'[data-take="{seat}"]'); pg[i].wait_for_selector('#seats')
+    assert not pg[1].query_selector('[data-lobby=start]'), 'only the host may start'
+    pg[0].wait_for_function("document.querySelectorAll('#seats [data-who]').length===3")
     pg[0].screenshot(path=shots / 'lobby.png')
     pg[0].click("[data-lobby=start]")
     for i in range(3): pg[i].wait_for_selector('#top', state='visible')
     print('three joined by link and started')
-    pg[3].goto(link); pg[3].wait_for_selector('#top', state='visible'); print('fourth joined mid-game, replacing a bot')
+    pg[3].goto(link); pg[3].click('[data-take]'); pg[3].wait_for_selector('#top', state='visible'); print('fourth joined mid-game, replacing a bot')
     pg[4].goto(link); pg[4].wait_for_function("document.querySelector('#note').textContent.includes('full')"); print('fifth is told the table is full')
     hands = 0; t0 = time.time(); dropped = False
     while hands < 3 and time.time() - t0 < 240:

@@ -25,6 +25,7 @@
     "engine",
     "bots",
     "web",
+    "server",
     "tests"
   ]
 }
