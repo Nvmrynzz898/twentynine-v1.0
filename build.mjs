@@ -3,8 +3,9 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-// The deployed server/, such as https://twentynine.NAME.workers.dev. Empty: no friends list, and PeerJS's own relays.
-const SERVER = '';
+// The deployed server/. Empty: no friends list, and no way round networks that block direct play.
+// Tests (BROKER is set) never use the real one.
+const SERVER = process.env.BROKER ? '' : 'https://twentynine29.ryansarkar-98.workers.dev';
 
 const out = process.env.OUT ?? 'docs';
 for (const d of ['dist', out]) mkdirSync(d, { recursive: true });
