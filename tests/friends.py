@@ -43,6 +43,7 @@ with sync_playwright() as p:
     # Eve has only the link. Two people go for one seat.
     link = ana.url; eve.goto(link); dup.goto(link)
     for x in (eve, dup): x.wait_for_selector('#pick')
+    dup.click('#back'); dup.wait_for_selector('#home', state='visible'); assert '#' not in dup.url; dup.goto(link); dup.wait_for_selector('#pick'); print('back from picking a seat')
     fits(eve, 'pick'); free = eve.get_attribute('[data-take]', 'data-take')
     for x in (eve, dup): x.evaluate(f"""document.querySelector('[data-take="{free}"]')?.click()""")
     dup.wait_for_function("document.querySelector('#seats')||document.querySelector('#lobby').textContent.includes('just taken')||document.querySelector('#pick')")
@@ -55,12 +56,14 @@ with sync_playwright() as p:
     assert '<b>Kamal' in ana.inner_text('#mid') or free == '2', ana.inner_text('#mid')
     eve.click('#menu'); eve.wait_for_selector('#folk [data-bond=ask] >> nth=0'); eve.screenshot(path=shots / 'menu.png'); print('started; friends can be added from the menu')
 
-    raj.click('#menu'); raj.click('#quit'); raj.wait_for_selector('[data-table]')
-    ana.click('#menu'); ana.click('#quit'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
+    raj.click('#leave'); assert raj.is_visible('#sure :text("A bot takes your seat")'); raj.click('#stay'); assert raj.is_visible('#top')
+    raj.click('#leave'); raj.click('#go'); raj.wait_for_selector('[data-table]')
+    ana.click('#menu'); ana.click('#quit'); ana.click('#go'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
     raj.click('#live summary'); raj.click('#live [data-bond=drop]'); ana.wait_for_selector('#live p:has-text("Add friends when")'); print('friend removed on both sides')
     ana.click('[data-theme=blue]'); ana.reload(); assert ana.evaluate('document.documentElement.dataset.theme') == 'blue'; fits(ana, 'blue')
 
     subs[1].kill(); ana.wait_for_selector('#live p:has-text("offline")')
     ana.click('#friends'); ana.wait_for_selector('#seats'); eve.goto('about:blank'); eve.goto(ana.url); eve.click('[data-take]'); eve.wait_for_selector('#seats'); print('server down: links still work')
+    eve.click('#back'); eve.wait_for_selector('#home', state='visible'); ana.wait_for_function("document.querySelectorAll('#seats [data-who]').length===1"); print('back from the lobby frees the seat')
     assert not errs, errs
     print('all good')

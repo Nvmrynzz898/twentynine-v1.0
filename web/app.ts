@@ -66,7 +66,9 @@ function screen(which: 'home' | 'lobby' | 'table'): void {
   $('home').hidden = which !== 'home';
   $('lobby').hidden = which !== 'lobby';
   for (const id of ['top', 'mid', 'me']) $(id).hidden = which !== 'table';
-  $('quit').hidden = which === 'home';
+  $('quit').hidden = which !== 'table';
+  $('back').hidden = which !== 'lobby';
+  if (which !== 'table') $<HTMLDialogElement>('sure').close();
 }
 
 function toast(text: string): void {
@@ -520,7 +522,19 @@ function readRules(): Rules {
   const help = $<HTMLDialogElement>('help');
   $('how').onclick = $('menu').onclick = () => { drawFolk(); help.showModal(); };
   $('closeHelp').onclick = () => help.close();
-  $('quit').onclick = () => { help.close(); home(); };
+  const sure = $<HTMLDialogElement>('sure');
+  /** Leaving a match asks first. A finished one has nothing to lose. */
+  const leave = (): void => {
+    help.close();
+    if (shownView?.phase === 'matchEnd') return home();
+    $('sureText').textContent = !room ? 'You can resume this match later.'
+      : room.host ? 'You are the host, so this ends the game for everyone.' : 'A bot takes your seat. The link lets you back in if a seat is free.';
+    sure.showModal();
+  };
+  $('quit').onclick = $('leave').onclick = leave;
+  $('back').onclick = home;
+  $('stay').onclick = () => sure.close();
+  $('go').onclick = () => { sure.close(); home(); };
 
   $('hand').onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-card]');
@@ -586,8 +600,10 @@ function readRules(): Rules {
   paint(store.get<string>('29-theme') ?? 'green');
   drawBots();
   phone?.Plugins?.App?.addListener('backButton', () => {
-    if (help.open) help.close();
-    else if ($('home').hidden) help.showModal();
+    if (sure.open) sure.close();
+    else if (help.open) help.close();
+    else if (!$('lobby').hidden) home();
+    else if (!$('top').hidden) leave();
     else phone.Plugins.App.exitApp();
   });
 

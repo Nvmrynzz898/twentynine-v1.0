@@ -77,7 +77,7 @@ async def main():
             await h.reload(); await h.wait_for_selector('#top', state='visible')
             await f.wait_for_function("document.querySelector('#net').hidden&&!document.querySelector('.say')?.textContent.includes('Away')")
             await f.wait_for_timeout(9000); assert await f.is_hidden('#net'), 'friend lost the table'
-            await h.click('#menu'); await h.click('#quit')
+            await h.click('#menu'); await h.click('#quit'); await h.click('#go')
             await f.wait_for_function("document.querySelector('#note').textContent.includes('closed')")
         async def no_broker(): await joins(await host('nobroker'), 30_000)
         async def no_host():

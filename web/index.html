@@ -145,6 +145,7 @@ dialog .row{margin-top:18px}
 #live{width:min(100%,420px);display:grid;gap:12px}#folk h3{margin:0 0 8px}#folk:not(:empty){margin-bottom:18px}
 .who .av{margin-right:5px}.seats .row{gap:6px;flex-wrap:nowrap}.seats .row button{padding:8px 10px}
 @media(max-width:600px){#w .who,#e .who{display:grid;justify-items:center;border-radius:12px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.15;max-width:78px}#w .av,#e .av{margin:0}}
+#back{align-self:flex-start;margin:10px 0 0 10px}#mid{position:relative}#leave{position:absolute;top:8px;left:8px;z-index:3}
 </style>
 </head>
 <body>
@@ -163,15 +164,22 @@ dialog .row{margin-top:18px}
     <div class="row" id="themes"></div>
     <button id="how">How to play</button>
   </section>
+  <button id="back" hidden>← Back</button>
   <section id="lobby" class="lobby" hidden></section>
   <div id="top" hidden><div class="six" id="us"></div><div id="deal"></div><div class="six" id="them"></div><button id="menu">Menu</button></div>
   <div id="mid" hidden>
+    <button id="leave" class="small">Leave</button>
     <div class="seat" id="n" style="grid-area:n"></div><div class="seat" id="w" style="grid-area:w"></div>
     <div id="trick"><div id="toast" role="status"></div><div id="pile"></div></div>
     <div class="seat" id="e" style="grid-area:e"></div>
   </div>
   <div id="me" hidden><div id="say" aria-live="polite"></div><div id="panel"></div><div id="hand"></div></div>
 </div></div>
+<dialog id="sure" aria-labelledby="sureTitle">
+  <h2 id="sureTitle">Leave table?</h2>
+  <p id="sureText"></p>
+  <div class="row"><button class="go" id="stay">Stay</button><button id="go">Leave</button></div>
+</dialog>
 <dialog id="help">
   <div id="folk"></div>
   <h2>How to play</h2>

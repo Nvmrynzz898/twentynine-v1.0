@@ -13,8 +13,8 @@ on:
       - .node-version
       - .github/workflows/android.yml
   push:
-    branches: ['claude/**']
-    tags: ['v*', 'test-*']
+    branches: [main, 'claude/**']
+    tags: ['v*']
     paths: *paths # not applied to tags
 permissions:
   contents: read
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
   debug:
-    if: github.ref_type != 'tag'
+    if: github.ref_type != 'tag' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -42,9 +42,9 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-  # A tag such as test-1 puts the test app on a public page, so friends need no GitHub account.
+  # Every merge refreshes the test app on a public page, so friends need no GitHub account.
   test-release:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'test-')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -66,9 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mv android/app/build/outputs/apk/debug/app-debug.apk twentynine-test.apk
-          gh release create "$GITHUB_REF_NAME" twentynine-test.apk --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Twenty-nine test app ($GITHUB_REF_NAME)" \
-            --notes "For Android. Tap twentynine-test.apk below, then allow the install. This is a test version: uninstall it before installing a newer one, and pick a new name then."
+          gh release view test --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create test --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Twenty-nine test app" \
+              --notes "For Android. Tap twentynine-test.apk below, then allow the install. This is a test version: uninstall it before installing a newer one, and pick a new name then."
+          gh release upload test twentynine-test.apk --clobber --repo "$GITHUB_REPOSITORY"
 
   release:
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
