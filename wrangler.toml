@@ -1,6 +1,8 @@
 name = "twentynine29" # must match the project in the Cloudflare dashboard
 main = "server/worker.ts"
 compatibility_date = "2026-12-01"
+workers_dev = true # the address the app uses
+preview_urls = false # one server, one list of names
 # Optional secrets for an extra relay, set in the dashboard or with `wrangler secret put`: TURN_KEY_ID, TURN_API_TOKEN
 
 [[durable_objects.bindings]]
@@ -10,7 +12,6 @@ class_name = "HubObject"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["HubObject"]
-
 
 [[durable_objects.bindings]]
 name = "POST"
