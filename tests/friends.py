@@ -50,6 +50,7 @@ with sync_playwright() as p:
     dup.goto('about:blank')
     fits(ana, 'lobby'); ana.click('[data-lobby=start]')
     for x in (ana, raj, eve): x.wait_for_selector('#top', state='visible')
+    assert not ana.evaluate("[...document.querySelectorAll('.who')].some(e=>e.scrollWidth>e.clientWidth+1)"), 'a name is cut off'
     ana.wait_for_timeout(500); ana.screenshot(path=shots / 'named.png')
     assert '<b>Kamal' in ana.inner_text('#mid') or free == '2', ana.inner_text('#mid')
     eve.click('#menu'); eve.wait_for_selector('#folk [data-bond=ask] >> nth=0'); eve.screenshot(path=shots / 'menu.png'); print('started; friends can be added from the menu')
