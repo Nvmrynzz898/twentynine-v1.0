@@ -4,7 +4,7 @@ import { DataConnection, Peer, PeerOptions } from 'peerjs';
 import { Link, SILENT, Saved, Table } from '../engine/table';
 
 declare const BROKER: PeerOptions; // set by the build; empty means PeerJS's own service
-declare const RELAY: string; // set by the build: address of relay/worker.ts, or empty for none
+declare const RELAY: string; // set by the build: address of the key route in server/worker.ts, or empty for none
 declare const TEST: boolean;
 /** In the test build only: copy out everything this browser is told, for the leak check. */
 const spy = (m: any): void => { if (TEST && m?.t === 'view') (window as any).__got(JSON.stringify(m.view)); };

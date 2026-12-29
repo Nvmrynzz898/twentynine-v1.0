@@ -24,14 +24,14 @@ Good to know:
 
 ## The relay
 
-Many networks block direct connections, above all between countries. Then friends need a relay (TURN) in the middle. `relay/worker.ts` hands out short-lived keys for Cloudflare's.
+Many networks block direct connections, above all between countries. Then friends need a relay (TURN) in the middle. `server/worker.ts` hands out short-lived keys for Cloudflare's.
 
 1. In a Cloudflare account, open Realtime and create a TURN key.
-2. In `relay`, run `npx wrangler deploy`.
+2. In `server`, run `npx wrangler deploy`.
 3. Save the two secrets: `npx wrangler secret put TURN_KEY_ID` and `npx wrangler secret put TURN_API_TOKEN`.
-4. Put the Worker's address in `RELAY` in `build.mjs`, then run `npm run build` and commit `docs`.
+4. Put the Worker’s address in `SERVER` in `build.mjs`, then run `npm run build` and commit `docs`.
 
-Until `RELAY` is set, the game uses PeerJS's free shared relays, which may not work.
+Until `SERVER` is set, the game uses PeerJS's free shared relays, which may not work.
 
 ## Change things
 

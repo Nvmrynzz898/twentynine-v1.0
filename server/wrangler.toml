@@ -1,4 +1,4 @@
-name = "twentynine-relay"
+name = "twentynine"
 main = "worker.ts"
 compatibility_date = "2026-12-01"
 # Secrets, set in the dashboard or with `wrangler secret put`: TURN_KEY_ID, TURN_API_TOKEN
