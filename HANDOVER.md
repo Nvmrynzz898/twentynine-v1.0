@@ -1,0 +1,47 @@
+# Handover: Twenty-nine
+
+As of 29 December 2026. How the code works is in `CLAUDE.md`. How to play, build and deploy is in `README.md`.
+
+## Links
+- Play: https://nvmrynzz898.github.io/twentynine-v1.0/
+- Android test app, no login needed: https://github.com/Nvmrynzz898/twentynine-v1.0/releases/download/test/twentynine-test.apk
+- Code: https://github.com/Nvmrynzz898/twentynine-v1.0
+
+## What works
+- Solo play against bots, and online tables by link, with seat picking.
+- Names, friends, and a list of friends' live tables with a Join button.
+- The host names the bots and picks their pictures. Green and blue themes.
+- Back and Leave buttons.
+- If a network blocks a direct connection, encrypted messages go through our Cloudflare server. Tested with two browsers on the live server.
+
+## How a change goes live
+1. Work happens on a branch, then a pull request, then a merge into `main`. The owner merges.
+2. A merge updates the website and the test app within a few minutes.
+3. The server is meant to deploy from `main` too. Not confirmed yet: see problem 2.
+
+## Open problems, most urgent first
+1. **The Android app does not run on the owner's phone.** Cause unknown. Needed: the phone model, and the exact message or what the screen shows. Nobody has yet confirmed it on any phone.
+2. **Cloudflare preview builds fail** on every branch push. The server itself is fine. The production branch is now `main`; turn off "Builds for non-production branches" in Settings, Build. Then check that the next merge to `main` builds and passes.
+3. **No final code or security review** has been done on the merged work.
+4. **No real match between two countries** has been confirmed.
+
+## Known limits
+- The host must keep the game open and in front.
+- Back in the lobby does not ask first. If the host taps it, the table closes for everyone waiting.
+- A name belongs to one device. Clearing the app's data or reinstalling loses it, and it can't be used again.
+- Each test app is signed differently, so uninstall the old one before installing a new one.
+- iPhones use the website. They can't install the Android file.
+
+## Next ideas
+- A signed app, so updates install over the old one. Needs a signing key saved in GitHub secrets.
+- A short download page at `/app` on the website. Free.
+- Protect `main` in GitHub settings: require a pull request and passing checks.
+- A custom domain. Yearly fee.
+- Ask before the host leaves a lobby with friends in it.
+
+## Decisions already made
+- Stay free: no card, so no Cloudflare TURN relay. Our own server passes messages instead.
+- Names only. No passwords, emails or recovery codes.
+- Friends are added at a shared table. There is no search and no public lobby.
+- Two themes, simple animations, no sounds.
+- Pull requests are opened only when the owner asks.
