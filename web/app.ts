@@ -402,7 +402,7 @@ function seatList(r: Room): string {
   // Partners share a column.
   return r.players.map((p, s) => {
     const side = s === r.you ? 'You' : teamOf(s) === teamOf(r.you) ? 'Your team' : 'Other team';
-    const tools = p.bot ? `${r.host ? `<button class="small" data-edit="${s}">Edit bot</button>` : ''}<button class="small" data-sit="${s}">Sit here</button>`
+    const tools = p.bot ? `${r.host ? `<button class="small" data-edit="${s}">Edit</button>` : ''}<button class="small" data-sit="${s}">Sit</button>`
       : s === r.you ? '' : bondButton(p.name);
     return `<div${p.bot ? '' : ' data-who'}>${picture(p)}<span>${esc(p.name)}</span><small>${p.bot ? `Bot. ${side}` : side}</small><span class="row">${tools}</span></div>`;
   }).join('');

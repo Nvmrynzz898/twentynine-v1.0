@@ -142,6 +142,8 @@ dialog::backdrop{background:#000a}
 dialog h2{font-size:30px;margin-bottom:12px}dialog dt{font-weight:600;color:var(--brass);margin-top:10px}dialog dd{margin:0}
 dialog .row{margin-top:18px}
 @media(max-height:620px){#mid{padding:2px 8px}#say{min-height:0}#hand{padding-top:12px}.seat .minis{display:none}}
+#live{width:min(100%,420px);display:grid;gap:12px}#folk h3{margin:0 0 8px}#folk:not(:empty){margin-bottom:18px}
+.who .av{margin-right:5px}.seats .row{gap:6px;flex-wrap:nowrap}.seats .row button{padding:8px 10px}
 </style>
 </head>
 <body>
@@ -170,6 +172,7 @@ dialog .row{margin-top:18px}
   <div id="me" hidden><div id="say" aria-live="polite"></div><div id="panel"></div><div id="hand"></div></div>
 </div></div>
 <dialog id="help">
+  <div id="folk"></div>
   <h2>How to play</h2>
   <dl>
     <dt>Goal</dt><dd>Partners sit opposite. The bidding team must win its bid in card points. First to +6 wins the match; −6 loses it.</dd>
@@ -181,7 +184,6 @@ dialog .row{margin-top:18px}
     <dt>Seventh card and joker</dt><dd>The bidder can let their seventh card set the trump. It stays aside until shown. A joker means no trump.</dd>
     <dt>Single hand</dt><dd>Play alone, without a trump, and win all eight tricks. It is worth 3 either way.</dd>
   </dl>
-  <div id="folk"></div>
   <div class="row"><button class="go" id="closeHelp">Close</button><button id="quit" hidden>Leave table</button></div>
 </dialog>
 <script type="module">
@@ -233,7 +235,7 @@ a=extmap-allow-mixed`)!==-1){let sdp2=desc.sdp.split(`
       ${r.host?`<label>Table name <input type="text" id="title" maxlength="24" autocomplete="off" value="${esc(r.title)}"></label>`:""}
       <div class="row">${r.host?'<button class="go" data-lobby="start">Start game</button>':""}<button data-lobby="share">Share link</button></div>
       <div class="seats" id="seats"></div><div id="edit"></div>
-      <label>Your name <input type="text" id="name" maxlength="14" autocomplete="nickname" value="${esc(r.players[r.you].name)}"></label>`),$("titled").textContent=r.title,$("seats").innerHTML=seatList(r),editing!==null&&!r.players[editing].bot&&edit(null,"edit")}function seatList(r){return r.players.map((p,s)=>{let side=s===r.you?"You":teamOf(s)===teamOf(r.you)?"Your team":"Other team",tools=p.bot?`${r.host?`<button class="small" data-edit="${s}">Edit bot</button>`:""}<button class="small" data-sit="${s}">Sit here</button>`:s===r.you?"":bondButton(p.name);return`<div${p.bot?"":" data-who"}>${picture(p)}<span>${esc(p.name)}</span><small>${p.bot?`Bot. ${side}`:side}</small><span class="row">${tools}</span></div>`}).join("")}var editing=null,editPic=0;function myBots(){let own=store.get("29-bots");return BOTS.map((b,i)=>own?.[i]??b)}function edit(seat,box,b){if(editing=seat,seat===null||!b)return void($(box).innerHTML="");editPic=b.avatar,$(box).innerHTML=`<div class="edit"><label>Bot’s name <input type="text" id="botName" maxlength="14" autocomplete="off" value="${esc(b.name)}"></label>
+      <label>Your name <input type="text" id="name" maxlength="14" autocomplete="nickname" value="${esc(r.players[r.you].name)}"></label>`),$("titled").textContent=r.title,$("seats").innerHTML=seatList(r),editing!==null&&!r.players[editing].bot&&edit(null,"edit")}function seatList(r){return r.players.map((p,s)=>{let side=s===r.you?"You":teamOf(s)===teamOf(r.you)?"Your team":"Other team",tools=p.bot?`${r.host?`<button class="small" data-edit="${s}">Edit</button>`:""}<button class="small" data-sit="${s}">Sit</button>`:s===r.you?"":bondButton(p.name);return`<div${p.bot?"":" data-who"}>${picture(p)}<span>${esc(p.name)}</span><small>${p.bot?`Bot. ${side}`:side}</small><span class="row">${tools}</span></div>`}).join("")}var editing=null,editPic=0;function myBots(){let own=store.get("29-bots");return BOTS.map((b,i)=>own?.[i]??b)}function edit(seat,box,b){if(editing=seat,seat===null||!b)return void($(box).innerHTML="");editPic=b.avatar,$(box).innerHTML=`<div class="edit"><label>Bot’s name <input type="text" id="botName" maxlength="14" autocomplete="off" value="${esc(b.name)}"></label>
     <div class="avs">${AVATARS.map((a,i)=>`<button data-pic="${i}" aria-label="${a.name}" aria-pressed="${i===editPic}">${a.svg}</button>`).join("")}</div>
     <div class="row"><button class="go" data-save>Save</button></div></div>`,$(box).scrollIntoView({block:"nearest"})}function editTap(b,box,save){if(b.dataset.pic){editPic=Number(b.dataset.pic);for(let x of $(box).querySelectorAll("[data-pic]"))x.setAttribute("aria-pressed",String(x===b))}else if(b.dataset.save!==void 0&&editing!==null)save(editing,{name:$("botName").value.trim(),avatar:editPic}),edit(null,box);else return!1;return!0}function drawBots(){$("bots").innerHTML=myBots().map((b,s)=>s?`<button data-edit="${s}">${picture(b)}<span>${esc(b.name)}</span></button>`:"").join("")}var LABEL={add:"Add friend",accept:"Accept friend",sent:"Request sent",friend:"Friend"};function bondButton(name){let b=bond(name);return b==="add"||b==="accept"?`<button class="small" data-bond="${b==="add"?"ask":"accept"}" data-name="${esc(name)}">${LABEL[b]}</button>`:b?`<small>${LABEL[b]}</small>`:""}var row=(title,small,tools)=>`<div><span><b>${esc(title)}</b>${small&&`<small>${esc(small)}</small>`}</span>${tools}</div>`,bondTool=(t,name,label)=>`<button class="small" data-bond="${t}" data-name="${esc(name)}">${label}</button>`;function drawLive(){if(!hasServer)return;let k=known,open=$("live").querySelector("details")?.open;$("live").innerHTML=k?`<div class="live">
     ${k.asks.map(n=>row(n,"Wants to be friends",bondTool("accept",n,"Accept")+bondTool("refuse",n,"No"))).join("")}

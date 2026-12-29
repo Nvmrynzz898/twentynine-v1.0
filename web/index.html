@@ -142,6 +142,8 @@ dialog::backdrop{background:#000a}
 dialog h2{font-size:30px;margin-bottom:12px}dialog dt{font-weight:600;color:var(--brass);margin-top:10px}dialog dd{margin:0}
 dialog .row{margin-top:18px}
 @media(max-height:620px){#mid{padding:2px 8px}#say{min-height:0}#hand{padding-top:12px}.seat .minis{display:none}}
+#live{width:min(100%,420px);display:grid;gap:12px}#folk h3{margin:0 0 8px}#folk:not(:empty){margin-bottom:18px}
+.who .av{margin-right:5px}.seats .row{gap:6px;flex-wrap:nowrap}.seats .row button{padding:8px 10px}
 </style>
 </head>
 <body>
@@ -170,6 +172,7 @@ dialog .row{margin-top:18px}
   <div id="me" hidden><div id="say" aria-live="polite"></div><div id="panel"></div><div id="hand"></div></div>
 </div></div>
 <dialog id="help">
+  <div id="folk"></div>
   <h2>How to play</h2>
   <dl>
     <dt>Goal</dt><dd>Partners sit opposite. The bidding team must win its bid in card points. First to +6 wins the match; −6 loses it.</dd>
@@ -181,7 +184,6 @@ dialog .row{margin-top:18px}
     <dt>Seventh card and joker</dt><dd>The bidder can let their seventh card set the trump. It stays aside until shown. A joker means no trump.</dd>
     <dt>Single hand</dt><dd>Play alone, without a trump, and win all eight tricks. It is worth 3 either way.</dd>
   </dl>
-  <div id="folk"></div>
   <div class="row"><button class="go" id="closeHelp">Close</button><button id="quit" hidden>Leave table</button></div>
 </dialog>
 <script type="module">/*APP*/</script>
