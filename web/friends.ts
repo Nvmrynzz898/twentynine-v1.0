@@ -56,7 +56,10 @@ function dial(): void {
   let heard = Date.now();
   const beat = setInterval(() => {
     if (Date.now() - heard > 60_000) ws.close();
-    else if (ws.readyState === 1) ws.send('ping');
+    else if (ws.readyState === 1) {
+      ws.send('ping');
+      if (sitting) tell({ t: 'at', code: sitting }); // the host may have been away and come back
+    }
   }, 25_000);
   ws.onopen = () => {
     if (ws !== line || !me) return;

@@ -30,7 +30,7 @@ with sync_playwright() as p:
 
     ana.click('#friends'); ana.wait_for_selector('#seats')
     raj.goto(ana.url); raj.click('[data-take="1"]'); raj.wait_for_selector('#seats')
-    raj.click('[data-bond=ask]'); ana.click('[data-bond=accept]'); raj.wait_for_selector('#seats small:has-text("Friend")'); print('friends made at the table')
+    raj.click('#seats [data-bond=ask]'); ana.click('#seats [data-bond=accept]'); raj.wait_for_selector('#seats small:has-text("Friend")'); print('friends made at the table')
     raj.evaluate("location.hash=''"); raj.goto('about:blank'); raj.goto(BASE)
     ana.click('#seats [data-edit] >> nth=0', timeout=3000)
     ana.fill('#botName', '<b>Kamal'); ana.click('[data-pic="6"]'); fits(ana, 'edit'); ana.click('[data-save]')
@@ -56,7 +56,7 @@ with sync_playwright() as p:
 
     raj.click('#menu'); raj.click('#quit'); raj.wait_for_selector('[data-table]')
     ana.click('#menu'); ana.click('#quit'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
-    raj.click('#live summary'); raj.click('[data-bond=drop]'); ana.wait_for_selector('#live p:has-text("Add friends when")'); print('friend removed on both sides')
+    raj.click('#live summary'); raj.click('#live [data-bond=drop]'); ana.wait_for_selector('#live p:has-text("Add friends when")'); print('friend removed on both sides')
     ana.click('[data-theme=blue]'); ana.reload(); assert ana.evaluate('document.documentElement.dataset.theme') == 'blue'; fits(ana, 'blue')
 
     subs[1].kill(); ana.wait_for_selector('#live p:has-text("offline")')
