@@ -1,7 +1,7 @@
 // Browser-to-browser play. The host's page runs the table; friends connect straight to it.
 // PeerJS's free public service only introduces the browsers to each other.
 import { DataConnection, Peer, PeerOptions } from 'peerjs';
-import { Link, SILENT, Saved, Table } from '../engine/table';
+import { Link, SILENT, Saved, Table, isAvatar } from '../engine/table';
 
 declare const BROKER: PeerOptions; // set by the build; empty means PeerJS's own service
 declare const RELAY: string; // set by the build: address of the key route in server/worker.ts, or empty for none
@@ -129,7 +129,7 @@ export function host(saved: Saved, me: { token: string; name: string }, h: Handl
   document.addEventListener('visibilitychange', back);
 
   // The host plays through the same door as everyone else.
-  const own: Link = { token: null, seen: 0, send: (m) => {
+  const own: Link = { own: true, token: null, seen: 0, send: (m) => {
     spy(m);
     const copy = structuredClone(m);
     queueMicrotask(() => h.message(copy));
@@ -228,13 +228,14 @@ export function join(code: string, me: { token: string; name: string }, h: Handl
 }
 
 /** The host is another person's browser, so a view may hold plain words only, never markup. */
-function safe(m: any): boolean {
+export function safe(m: any): boolean {
   if (!m || typeof m !== 'object') return false;
   if (m.t === 'pong') return true;
   if (m.t === 'bye') return typeof m.why === 'string';
-  if (m.t === 'room') {
-    return [0, 1, 2, 3].includes(m.you) && Array.isArray(m.players) && m.players.length === 4 &&
-      m.players.every((p: any) => p && typeof p.name === 'string' && p.name.length < 20);
+  if (m.t === 'room' || m.t === 'pick') {
+    return (m.t === 'room' ? [0, 1, 2, 3].includes(m.you) && typeof m.host === 'boolean' : m.taken === undefined || typeof m.taken === 'boolean') &&
+      typeof m.title === 'string' && m.title.length < 30 && Array.isArray(m.players) && m.players.length === 4 &&
+      m.players.every((p: any) => p && typeof p.name === 'string' && p.name.length < 20 && (p.avatar === null || isAvatar(p.avatar)));
   }
   const plain = (x: any): boolean =>
     typeof x === 'string' ? /^[a-zA-Z]{0,12}$/.test(x)
