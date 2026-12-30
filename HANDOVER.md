@@ -27,6 +27,12 @@ New here? Start with the course in `course/README.md`. It works through the open
 3. **No final code or security review** has been done on the merged work.
 4. **No real match between two countries** has been confirmed.
 
+## New in v1.1
+- Bidding is one against one, and the later player may match.
+- A pair counts by itself. A full hand scores 1 extra. Anyone can skip a decided hand.
+- Centre screen with confetti, both teams' points on top, Last hand button, cards slide in.
+- Bots are easier: 85% of matches won against the simple bot, down from 97% (`slip` in `bots/hard.ts`).
+
 ## Known limits
 - The host must keep the game open and in front.
 - Back in the lobby does not ask first. If the host taps it, the table closes for everyone waiting.

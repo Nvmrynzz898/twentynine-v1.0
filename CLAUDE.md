@@ -13,7 +13,9 @@ The 29 card game as one static page. The host's browser runs an online table; fr
 ## Rules that are easy to break
 - `viewFor` in `engine/state.ts` is the secrecy boundary. A new secret field on `State` must be removed there.
 - `act` must throw before it changes anything, or an illegal move corrupts the game.
-- Declaring a pair is outside turn order, so every game loop also checks `canPair`.
+- A pair counts by itself (`settlePair`). Skipping a decided hand (`settled`) is outside turn order, so a loop must not apply a bot's move to a table that has changed.
+- `settled` may use only facts the whole table knows, or the Skip button gives away a hidden trump or pair.
+- Centre-screen moments (`moments` in `web/app.ts`) and the bots' pause for them (`NEWS_DELAY` in `engine/table.ts`) must stay in step.
 - `bots/sim.ts` is a fast copy of the play phase. Mirror any change to the play rules there.
 - There are two game loops: `solo()` in `web/app.ts` and `Table` in `engine/table.ts`.
 - Neither side of a table trusts the other. `safe()` in `web/net.ts` silently drops anything it does not recognise, so new message fields must be added there.

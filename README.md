@@ -62,7 +62,7 @@ Run `npm install` once, then `npm run build`. GitHub Pages serves the `docs` fol
 ## Tests
 
 - `npm run check`: the rule tests.
-- `npx tsx tests/arena.ts 100 simple`: the hard bot against a simple one.
+- `npx tsx tests/arena.ts 100 simple`: the bot against a simple one.
 - `npm run test:online`: four browsers at one table. Needs Python with Playwright.
 - `npm run test:friends`: names, friend requests, live tables and named bots.
 - `npm run test:relay`: joining on a blocked network, and after the host's phone was away.
