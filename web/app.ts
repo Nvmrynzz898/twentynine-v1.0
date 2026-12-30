@@ -3,7 +3,7 @@ import {
   DEFAULT_RULES, NO_TRUMP, RANKS, Rules, SUITS, Seat, nameOf, partnerOf, pointsOf, secureRandom,
   strengthOf, suitOf, teamOf, trickWinner,
 } from '../engine/rules';
-import { Action, State, View, act, actors, minBid, newMatch, viewFor } from '../engine/state';
+import { Action, State, View, act, actors, canPair, minBid, newMatch, viewFor } from '../engine/state';
 import { Thinker } from '../bots/hard';
 import { BOTS, Saved } from '../engine/table';
 import { AVATARS } from './avatars';
@@ -61,8 +61,6 @@ let busy = false; // a finished trick is on show
 let wish = 0; // the bid on the stepper
 let toastTimer = 0;
 let dealt = false; // new cards just arrived
-let flown = ''; // the last card that slid to the table
-let peek = 0; // timer while the last hand is on show
 
 function screen(which: 'home' | 'lobby' | 'table'): void {
   $('home').hidden = which !== 'home';
@@ -84,84 +82,15 @@ function toast(text: string): void {
 const who = (v: View, seat: number): string => (seat === v.seat ? 'You' : players[seat]?.name ?? 'Player');
 const trumpName = (t: number): string => (t === NO_TRUMP ? 'No trump' : SUITS[t]);
 
-// ---------- Centre screen ----------
-interface Moment { title: string; sub: string; tone?: 'good' | 'bad'; suit?: number; confetti?: number; ms?: number }
-const signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
-
-/** What the centre screen has to say about the step from one view to the next. */
-function moments(old: View | null, v: View): Moment[] {
-  if (!old || old.handNo !== v.handNo) return [];
-  const list: Moment[] = [];
-  const mine = teamOf(v.seat);
-  if (v.single !== null && old.single === null) list.push({ title: 'Single hand', sub: `${who(v, v.single)} ${v.single === v.seat ? 'play' : 'plays'} alone` });
-  else if (v.phase === 'play' && v.shown && !old.shown) list.push({ title: trumpName(v.trump!), sub: 'Trump revealed', suit: v.trump! });
-  if (v.stake > old.stake) list.push(v.stake === 4 ? { title: 'Redoubled', sub: 'This set is worth 4' } : { title: 'Doubled', sub: `${who(v, v.doubler!)} doubled. This set is worth 2` });
-  if (v.pair !== null && old.pair === null) {
-    const up = teamOf(v.pair) !== teamOf(v.bidder!);
-    const change = v.target - old.target;
-    list.push({
-      title: `Pair ${change ? signed(change) : up ? '+0' : '−0'}`, tone: teamOf(v.pair) === mine ? 'good' : 'bad',
-      sub: `${who(v, v.pair)} ${v.pair === v.seat ? 'have' : 'has'} king and queen. ${teamOf(v.bidder!) === mine ? 'We' : 'They'} now need ${v.target}`,
-    });
+function announce(old: View | null, v: View): void {
+  if (!old || old.handNo !== v.handNo) {
+    if (v.phase === 'bid') toast(`Hand ${v.handNo}. ${who(v, v.dealer)} dealt.`);
+    return;
   }
-  const over = (p: string): boolean => p === 'handEnd' || p === 'matchEnd';
-  if (over(v.phase) && !over(old.phase)) {
-    const r = v.result!;
-    const good = r.won === (r.team === mine);
-    const score = `${r.team === mine ? 'Us' : 'Them'} ${signed(r.won ? r.value : -r.value)}`;
-    if (v.phase === 'matchEnd') {
-      const won = v.winner === mine;
-      list.push({ title: won ? 'Match won' : 'Match lost', sub: `${r.full ? 'Full hand. ' : ''}${score}`, tone: won ? 'good' : 'bad', confetti: won ? 220 : 0, ms: 3200 });
-    } else list.push({ title: good ? 'Set won' : 'Set lost', sub: `${r.full ? 'Full hand! ' : ''}${score}`, tone: good ? 'good' : 'bad', confetti: good ? 90 : 0, ms: 2200 });
-  }
-  return list;
-}
-
-let cut: () => void = () => {}; // ends the moment on show
-/** Show moments one after another. A tap anywhere moves on, and never waits for the screen. */
-async function flash(list: Moment[], g: number): Promise<void> {
-  for (const m of list) {
-    if (g !== game) return;
-    $('board').className = `on ${m.tone ?? ''}`;
-    $('boardTitle').innerHTML = `${m.suit !== undefined && m.suit < 4 ? icon(m.suit) : ''}<span>${esc(m.title)}</span>`;
-    $('boardSub').textContent = m.sub;
-    if (m.confetti) confetti(m.confetti);
-    await new Promise<void>((r) => {
-      cut = r;
-      setTimeout(r, m.ms ?? 1500);
-    });
-    $('board').className = '';
-  }
-}
-
-let party = 0;
-function confetti(count: number): void {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  const el = $<HTMLCanvasElement>('confetti');
-  const w = (el.width = el.clientWidth), h = (el.height = el.clientHeight);
-  const c = el.getContext('2d')!;
-  const colors = ['#f0bf4c', '#fffdf5', '#c3202f', '#3fb488', '#4a90e2'];
-  const bits = Array.from({ length: count }, (_, i) => ({
-    x: w / 2, y: h * 0.42, vx: (Math.random() - 0.5) * w * 1.5, vy: -(0.35 + Math.random() * 0.75) * h, turn: Math.random() * 6, size: 5 + Math.random() * 6, color: colors[i % 5],
-  }));
-  const start = performance.now();
-  cancelAnimationFrame(party);
-  const frame = (now: number): void => {
-    const t = Math.max(0, now - start) / 1000;
-    c.clearRect(0, 0, w, h);
-    if (t > 2.6) return;
-    c.globalAlpha = Math.min(1, (2.6 - t) * 2);
-    for (const b of bits) {
-      c.save();
-      c.translate(b.x + b.vx * t * (1 - t * 0.15), b.y + b.vy * t + h * 0.62 * t * t);
-      c.rotate(b.turn + t * 5);
-      c.fillStyle = b.color;
-      c.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
-      c.restore();
-    }
-    party = requestAnimationFrame(frame);
-  };
-  party = requestAnimationFrame(frame);
+  if (v.pair !== null && old.pair === null) toast(`${who(v, v.pair)} declared a pair. Target is now ${v.target}.`);
+  else if (v.single !== null && old.single === null) toast(`${who(v, v.single)} ${v.single === v.seat ? 'play' : 'plays'} a single hand.`);
+  else if (v.stake > old.stake) toast(v.stake === 4 ? 'Redoubled. This hand is worth 4.' : `${who(v, v.doubler!)} doubled. This hand is worth 2.`);
+  else if (v.shown && !old.shown && v.phase === 'play') toast(`Trump is shown: ${trumpName(v.trump!)}`);
 }
 
 function sixes(id: string, label: string, n: number): void {
@@ -171,17 +100,18 @@ function sixes(id: string, label: string, n: number): void {
 
 function draw(v: View, trickOverride?: View['lastTrick']): void {
   const mine = teamOf(v.seat);
-  sixes('them', 'Them', v.scores[mine ? 0 : 1]);
   sixes('us', 'Us', v.scores[mine]);
+  sixes('them', 'Them', v.scores[mine ? 0 : 1]);
 
   // Contract
   let deal = '<b>Bidding</b>';
   if (v.phase === 'bid') deal += v.bid ? `High bid ${v.bid}` : 'Starts at 16';
   else if (v.single !== null) deal = `<b>Single hand</b>${esc(who(v, v.single))}`;
   else {
+    const side = teamOf(v.bidder!) === mine ? 'Us' : 'Them';
+    const got = v.points[teamOf(v.bidder!)];
     const t = v.trump === null ? 'trump hidden' : v.trump === NO_TRUMP ? 'no trump' : `${icon(v.trump)} ${SUITS[v.trump]}${v.shown ? '' : ' (hidden)'}`;
-    const [us, them] = [v.points[mine], v.points[mine ? 0 : 1]];
-    deal = `<b role="img" aria-label="Points this hand: them ${them}, us ${us}"><span>${them}</span><i>pts</i><span>${us}</span></b>${teamOf(v.bidder!) === mine ? 'We' : 'They'} need ${v.target}<br>${t}${v.stake > 1 ? `, ×${v.stake}` : ''}`;
+    deal = `<b>${side}: ${got} of ${v.target}</b>${t}${v.stake > 1 ? `, ×${v.stake}` : ''}`;
   }
   $('deal').innerHTML = deal;
 
@@ -201,31 +131,14 @@ function draw(v: View, trickOverride?: View['lastTrick']): void {
   }
 
   // Trick
-  const last = !trickOverride && peek ? v.lastTrick : null; // looking back at the last hand
-  const plays = (trickOverride ?? last)?.plays ?? v.trick;
-  const card = `${v.handNo} ${v.dealer} ${v.history.length}`;
-  const fresh = !last && card !== flown;
-  if (!last) flown = card;
-  const best = trickOverride ?? last ? (trickOverride ?? last)!.winner : plays.length ? trickWinner(plays) : -1;
-  $('pile').className = trickOverride ? `sweep${(best - v.seat + 4) & 3}` : last ? 'old' : '';
+  const plays = trickOverride?.plays ?? v.trick;
+  const best = trickOverride ? trickOverride.winner : plays.length ? trickWinner(plays) : -1;
+  $('pile').className = trickOverride ? `sweep${(best - v.seat + 4) & 3}` : '';
   $('pile').innerHTML = plays.map((p, i) =>
-    cardHtml(p.card, `p${(p.seat - v.seat + 4) & 3}${fresh && i === plays.length - 1 ? ' new' : ''}${p.seat === best && (trickOverride || plays.length > 1) ? ' win' : ''}`)).join('');
+    cardHtml(p.card, `p${(p.seat - v.seat + 4) & 3}${i === plays.length - 1 && !(trickOverride && i < 2) ? ' new' : ''}${p.seat === best && (trickOverride || plays.length > 1) ? ' win' : ''}`)).join('');
 
   drawHand(v, !!trickOverride);
   drawPanel(v, !!trickOverride);
-  if (last) {
-    $('say').textContent = `Last hand: ${who(v, last.winner)} won, ${last.points} point${last.points === 1 ? '' : 's'}`;
-    $('say').className = '';
-  }
-  $('last').hidden = !v.lastTrick || !!trickOverride;
-  $('last').setAttribute('aria-pressed', String(!!last));
-  $('skip').hidden = !v.canSkip || !!trickOverride;
-}
-/** Look back at the last hand for three seconds, or stop looking. */
-function look(on: boolean): void {
-  clearTimeout(peek);
-  peek = on ? window.setTimeout(() => look(false), 3000) : 0;
-  if (shownView && !busy) draw(shownView);
 }
 
 function drawHand(v: View, locked: boolean): void {
@@ -246,8 +159,6 @@ function drawHand(v: View, locked: boolean): void {
 const button = (a: Action | string, label: string, cls = ''): string =>
   `<button class="${cls}" data-act='${typeof a === 'string' ? a : JSON.stringify(a)}'>${label}</button>`;
 
-const bidWord = (v: View): string => (wish === v.bid ? 'Match' : 'Bid');
-
 function drawPanel(v: View, locked: boolean): void {
   const myTurn = v.turn === v.seat;
   let say = '';
@@ -255,10 +166,10 @@ function drawPanel(v: View, locked: boolean): void {
   let mine = myTurn;
   if (v.phase === 'bid') {
     if (myTurn) {
-      const low = minBid(v, v.seat);
+      const low = minBid(v);
       wish = Math.min(28, Math.max(wish, low));
-      say = v.bid ? `${who(v, v.bidder!)} has ${v.bid}. ${low === v.bid ? 'Match it, go higher' : 'Go higher'} or pass.` : 'Your bid';
-      html = `${button('less', '−')}<output>${wish}</output>${button('more', '+')}${button('bid', bidWord(v), 'go')}${button({ t: 'pass' }, 'Pass')}`;
+      say = v.bid ? `Your bid. ${who(v, v.bidder!)} ${v.bidder === v.seat ? 'have' : 'has'} ${v.bid}.` : 'Your bid';
+      html = `${button('less', '−')}<output>${wish}</output>${button('more', '+')}${button('bid', 'Bid', 'go')}${button({ t: 'pass' }, 'Pass')}`;
     } else say = `${who(v, v.turn)} is bidding`;
   } else if (v.phase === 'trump') {
     if (myTurn) {
@@ -287,6 +198,7 @@ function drawPanel(v: View, locked: boolean): void {
     } else {
       say = myTurn ? (v.mustTrump && v.trump! < 4 ? `Trump is ${SUITS[v.trump!]}. Play your card.` : v.trick.length ? 'Your turn' : 'You lead') : `${who(v, v.turn)} to play`;
       if (v.canAsk) html += button({ t: 'ask' }, 'Show trump', 'go');
+      if (v.canPair) html += button({ t: 'pair' }, 'Declare pair', 'go');
     }
   } else {
     const r = v.result!;
@@ -295,7 +207,7 @@ function drawPanel(v: View, locked: boolean): void {
     const side = ours ? 'We' : 'They';
     const text = r.kind === 'single' ? `${side} ${r.won ? 'won all eight tricks alone' : 'lost a trick in a single hand'}.` : `${side} needed ${r.target} and took ${r.points[r.team]}.`;
     const over = v.phase === 'matchEnd';
-    const title = over ? (v.winner === teamOf(v.seat) ? 'We won the match' : 'They won the match') : r.full ? 'Full hand' : good ? 'Good hand' : 'Lost that one';
+    const title = over ? (v.winner === teamOf(v.seat) ? 'We won the match' : 'They won the match') : good ? 'Good hand' : 'Lost that one';
     html = `<div class="end"><h2>${title}</h2><p>${text} ${ours ? 'Us' : 'Them'} ${r.won ? '+' : '−'}${r.value}.</p>${over ? button('again', 'New match', 'go') : button({ t: 'next' }, 'Next hand', 'go')}</div>`;
     mine = false;
   }
@@ -312,9 +224,7 @@ function show(v: View): Promise<void> {
   return (queue = queue.then(async () => {
     if (g !== game) return;
     const old = shownView;
-    if (v.phase === 'bid' && old?.handNo !== v.handNo) toast(`Hand ${v.handNo}. ${who(v, v.dealer)} dealt.`);
-    clearTimeout(peek);
-    peek = 0;
+    announce(old, v);
     const n = v.tricks[0] + v.tricks[1];
     if (old && old.handNo === v.handNo && n > old.tricks[0] + old.tricks[1]) {
       busy = true;
@@ -328,13 +238,11 @@ function show(v: View): Promise<void> {
     dealt = !old || old.handNo !== v.handNo || old.dealer !== v.dealer || v.hand.length > old.hand.length + 1;
     draw(v);
     dealt = false;
-    await flash(moments(old, v), g);
   }));
 }
 
 function begin(s: Session): void {
   game++;
-  cut();
   queue = Promise.resolve();
   shownView = null;
   busy = false;
@@ -345,7 +253,6 @@ function home(): void {
   session?.leave();
   session = null;
   game++;
-  cut();
   $('resume').hidden = !store.get('29-solo');
   screen('home');
   drawLive();
@@ -356,23 +263,21 @@ function solo(saved: State | null): void {
   let s = saved ?? newMatch(readRules(), secureRandom, Math.floor(secureRandom() * 4) as Seat);
   let alive = true;
   let running = false;
-  let moves = 0; // mine, so a bot never acts on a table that has changed
-  const save = (): void => store.set('29-solo', s.phase === 'matchEnd' ? null : s);
   players = myBots().map((b, i) => (i ? { ...b, bot: true, on: true } : { name: 'You', avatar: null, bot: false, on: true }));
 
   async function loop(): Promise<void> {
     if (running) return;
     running = true;
     while (alive) {
-      save();
+      store.set('29-solo', s.phase === 'matchEnd' ? null : s);
       await show(viewFor(s, 0));
       if (!alive) break;
-      const bot = actors(s).find((i) => i !== 0);
+      const pairBot = ([1, 2, 3] as Seat[]).find((i) => canPair(s, i));
+      const bot = pairBot ?? actors(s).find((i) => i !== 0);
       if (bot === undefined) break;
-      const at = moves;
-      const [a] = await Promise.all([think(viewFor(s, bot)), wait(s.phase === 'single' ? 60 : 620)]);
+      const quick = s.phase === 'single' || pairBot !== undefined;
+      const [a] = await Promise.all([think(viewFor(s, bot)), wait(quick ? 60 : 620)]);
       if (!alive) break;
-      if (at !== moves) continue; // I skipped while it was thinking
       s = act(s, bot, a, secureRandom);
     }
     running = false;
@@ -380,9 +285,7 @@ function solo(saved: State | null): void {
   begin({
     send(a) {
       try { s = act(s, 0, a, secureRandom); } catch { return; }
-      moves++;
-      save();
-      if (running) void show(viewFor(s, 0)); // the loop is still showing something, or a bot is thinking
+      if (running) void show(viewFor(s, 0)); // a pair, declared while a bot is thinking
       else void loop();
     },
     leave() { alive = false; },
@@ -645,17 +548,12 @@ function readRules(): Rules {
     if (!b || !shownView) return;
     const a = b.dataset.act!;
     if (a === 'less' || a === 'more') {
-      wish = Math.max(minBid(shownView, shownView.seat), Math.min(28, wish + (a === 'more' ? 1 : -1)));
-      $('panel').querySelector('[data-act=bid]')!.textContent = bidWord(shownView);
+      wish = Math.max(minBid(shownView), Math.min(28, wish + (a === 'more' ? 1 : -1)));
       $('panel').querySelector('output')!.textContent = String(wish);
     } else if (a === 'bid') session?.send({ t: 'bid', n: wish });
     else if (a === 'again') room ? session?.send({ t: 'next' }) : solo(null);
     else session?.send(JSON.parse(a));
   };
-  $('skip').onclick = () => session?.send({ t: 'skip' });
-  $('last').onclick = () => look(!peek);
-  // End only the moment that was on show, and only once the tap is handled: a redraw before that would lose it.
-  $('felt').addEventListener('click', () => setTimeout(cut), true);
   $('lobby').onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!b || bondTap(b) || editTap(b, 'edit', (seat, bot) => lobbyTell({ t: 'bot', seat, ...bot }))) return;
