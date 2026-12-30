@@ -1,6 +1,6 @@
 // The table: draws a View and turns taps into actions. Solo and online games share it.
 import {
-  DEFAULT_RULES, NO_TRUMP, RANKS, Rules, SUITS, Seat, nameOf, partnerOf, pointsOf, secureRandom,
+  DEFAULT_RULES, NO_TRUMP, RANKS, SUITS, Seat, nameOf, partnerOf, pointsOf, secureRandom,
   strengthOf, suitOf, teamOf, trickWinner,
 } from '../engine/rules';
 import { Action, State, View, act, actors, minBid, newMatch, viewFor } from '../engine/state';
@@ -75,15 +75,17 @@ function toast(text: string): void {
 
 const who = (v: View, seat: number): string => (seat === v.seat ? 'You' : players[seat]?.name ?? 'Player');
 
-function sixes(id: string, label: string, n: number): void {
+/** One team's card: its set score as six pips, and its points in this hand as the number. */
+function sixes(id: string, label: string, n: number, points: number): void {
   const pips = Array.from({ length: 6 }, (_, i) => `<i class="${i < Math.abs(n) ? (n > 0 ? 'up' : 'dn') : ''}"></i>`).join('');
-  $(id).innerHTML = `<span class="pips" aria-hidden="true">${pips}</span><span>${label}<b>${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}</b></span>`;
+  $(id).innerHTML = `<span class="pips" role="img" aria-label="Set score ${n}">${pips}</span><span>${label}<b>${points}</b></span>`;
 }
 
 function draw(v: View, trickOverride?: View['lastTrick']): void {
   const mine = teamOf(v.seat);
-  sixes('them', 'Them', v.scores[mine ? 0 : 1]);
-  sixes('us', 'Us', v.scores[mine]);
+  const other = mine ? 0 : 1;
+  sixes('them', 'Them', v.scores[other], v.points[other]);
+  sixes('us', 'Us', v.scores[mine], v.points[mine]);
 
   // Contract
   let deal = '<b>Bidding</b>';
@@ -91,8 +93,7 @@ function draw(v: View, trickOverride?: View['lastTrick']): void {
   else if (v.single !== null) deal = `<b>Single hand</b>${esc(who(v, v.single))}`;
   else {
     const t = v.trump === null ? 'trump hidden' : v.trump === NO_TRUMP ? 'no trump' : `${icon(v.trump)} ${SUITS[v.trump]}${v.shown ? '' : ' (hidden)'}`;
-    const [us, them] = [v.points[mine], v.points[mine ? 0 : 1]];
-    deal = `<b role="img" aria-label="Points this hand: them ${them}, us ${us}"><span>${them}</span><i>pts</i><span>${us}</span></b>${teamOf(v.bidder!) === mine ? 'We' : 'They'} need ${v.target}<br>${t}${v.stake > 1 ? `, ×${v.stake}` : ''}`;
+    deal = `<b>${teamOf(v.bidder!) === mine ? 'We' : 'They'} need ${v.target}</b>${t}${v.stake > 1 ? `, ×${v.stake}` : ''}`;
   }
   $('deal').innerHTML = deal;
 
@@ -266,7 +267,7 @@ function home(): void {
 
 // ---------- Solo ----------
 function solo(saved: State | null): void {
-  let s = saved ?? newMatch(readRules(), secureRandom, Math.floor(secureRandom() * 4) as Seat);
+  let s = saved ?? newMatch(DEFAULT_RULES, secureRandom, Math.floor(secureRandom() * 4) as Seat);
   let alive = true;
   let running = false;
   let moves = 0; // mine, so a bot never acts on a table that has changed
@@ -512,22 +513,8 @@ async function share(b: HTMLElement): Promise<void> {
   }
 }
 
-// ---------- Rules ----------
-const RULE_TEXT: [keyof Rules, string][] = [
-  ['pair', 'Pair (king and queen)'], ['double', 'Double and redouble'], ['seventh', 'Seventh-card trump'],
-  ['joker', 'Joker, no trump'], ['single', 'Single hand'], ['lastTrick', 'Last trick is worth 1 point'],
-];
-function readRules(): Rules {
-  const r = { ...DEFAULT_RULES };
-  for (const [k] of RULE_TEXT) r[k] = $<HTMLInputElement>(`rule-${k}`).checked;
-  store.set('29-rules', r);
-  return r;
-}
-
 // ---------- Start ----------
 {
-  const saved = { ...DEFAULT_RULES, ...(store.get<Partial<Rules>>('29-rules') ?? {}) };
-  $('rules').innerHTML = RULE_TEXT.map(([k, text]) => `<label class="sw">${text}<input type="checkbox" role="switch" id="rule-${k}" ${saved[k] ? 'checked' : ''}></label>`).join('');
   $('fan').innerHTML = [7, 14, 21, 31].map((c) => cardHtml(c)).join('');
   $('solo').onclick = () => solo(null);
   $('resume').onclick = () => solo(store.get<State>('29-solo'));
@@ -603,18 +590,18 @@ function readRules(): Rules {
     })) return;
     if (b.dataset.edit) edit(Number(b.dataset.edit), 'botEdit', myBots()[Number(b.dataset.edit)]);
     else if (b.dataset.table) location.hash = b.dataset.table;
-    else if (b.dataset.theme !== undefined) paint(b.dataset.theme);
   });
   $('folk').onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (b) bondTap(b);
   };
-  function paint(theme: string): void {
-    store.set('29-theme', theme);
-    document.documentElement.dataset.theme = theme;
-    $('themes').innerHTML = [['green', 'Green'], ['blue', 'Blue']].map(([t, name]) => `<button class="swatch" data-theme="${t}" aria-pressed="${t === theme}">${name}</button>`).join('');
-  }
-  paint(store.get<string>('29-theme') ?? 'green');
+  // Not data-theme: a page that shows the game in a frame may set that one itself.
+  const felt = $<HTMLSelectElement>('felts');
+  const paint = (): void => { document.documentElement.dataset.felt = felt.value; };
+  felt.onchange = () => { store.set('29-theme', felt.value); paint(); };
+  felt.value = store.get<string>('29-theme') ?? 'green';
+  if (!felt.value) felt.value = 'green';
+  paint();
   drawBots();
   phone?.Plugins?.App?.addListener('backButton', () => {
     if (sure.open) sure.close();
@@ -629,7 +616,7 @@ function readRules(): Rules {
     $('friends').hidden = false;
     $('friends').onclick = () => {
       const code = newCode();
-      const table: Saved = { code, rules: readRules(), seats: [null, null, null, null], game: null, at: Date.now(), bots: myBots() };
+      const table: Saved = { code, rules: { ...DEFAULT_RULES }, seats: [null, null, null, null], game: null, at: Date.now(), bots: myBots() };
       store.set('29-table', table);
       history.replaceState(null, '', `#${code}`);
       online(code);

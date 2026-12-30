@@ -51,7 +51,7 @@ with sync_playwright() as p:
         hands = len({(v['handNo'], v['dealer']) for v in views[0] if v['phase'] in ('handEnd', 'matchEnd')})
         pg[0].wait_for_timeout(60)
         if hands and not dropped and views[1][-1]['phase'] == 'play' and views[1][-1]['counts'][1] < 6:
-            dropped = True; seat = views[1][-1]['seat']; hand = set(views[1][-1]['hand'])
+            dropped = True; was = views[1][-1]; seat = was['seat']; hand = set(was['hand'])
             pg[1].goto('about:blank'); n = len(views[0])
             for _ in range(200):
                 for i in (0, 2, 3): move(pg[i])
@@ -60,7 +60,10 @@ with sync_playwright() as p:
             else: raise SystemExit('bot did not take over')
             print('player dropped, bot moved for them after', round(time.time() - t0), 's')
             pg[1].goto(link); pg[1].wait_for_selector('#top', state='visible'); pg[1].wait_for_timeout(500)
-            v = views[1][-1]; assert v['seat'] == seat and set(v['hand']) <= hand; print('same seat and hand after coming back')
+            v = views[1][-1]; now = set(v['hand']); same = (v['handNo'], v['dealer']) == (was['handNo'], was['dealer'])
+            # The seventh card joins the hand when trump is shown. A skipped hand may have ended meanwhile.
+            assert v['seat'] == seat and (not same or now <= hand | {was['aside']}), (was, v)
+            print('same seat and hand after coming back')
     pg[2].screenshot(path=shots / 'online.png')
     before = views[0][-1]['scores']; n = [len(v) for v in views]
     pg[0].reload(); pg[0].wait_for_selector('#top', state='visible')

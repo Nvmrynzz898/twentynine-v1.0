@@ -60,7 +60,7 @@ with sync_playwright() as p:
     raj.click('#leave'); raj.click('#go'); raj.wait_for_selector('[data-table]')
     ana.click('#leave'); ana.click('#go'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
     raj.click('#live summary'); raj.click('#live [data-bond=drop]'); ana.wait_for_selector('#live p:has-text("Add friends when")'); print('friend removed on both sides')
-    ana.click('[data-theme=blue]'); ana.reload(); assert ana.evaluate('document.documentElement.dataset.theme') == 'blue'; fits(ana, 'blue')
+    ana.select_option('#felts', 'blue'); ana.reload(); assert ana.evaluate('document.documentElement.dataset.felt') == 'blue'; fits(ana, 'blue')
 
     subs[1].kill(); ana.wait_for_selector('#live p:has-text("offline")')
     ana.click('#friends'); ana.wait_for_selector('#seats'); eve.goto('about:blank'); eve.goto(ana.url); eve.click('[data-take]'); eve.wait_for_selector('#seats'); print('server down: links still work')

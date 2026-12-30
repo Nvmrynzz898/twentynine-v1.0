@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@600;800&family=Hind:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--felt:#0e4d38;--deep:#083325;--rail:#4a2815;--rail2:#2c160a;--ink:#f6f1df;--soft:#b9d3c4;--brass:#f0bf4c;--card:#fffdf5;--red:#c3202f;--black:#17201c;--felt1:#187454;--back:#a52a3a;--back2:#8d1c2c}
-html[data-theme=blue]{--felt1:#1d4f86;--felt:#123a66;--deep:#0b2342;--soft:#bccde4;--back:#2b5fa8;--back2:#1f4a8a}
+html[data-felt=blue]{--felt1:#1d4f86;--felt:#123a66;--deep:#0b2342;--soft:#bccde4;--back:#2b5fa8;--back2:#1f4a8a}
+html[data-felt=black]{--felt1:#303038;--felt:#18181c;--deep:#08080a;--soft:#c6c6d0}
+html[data-felt=red]{--felt1:#a81a2d;--felt:#7c1020;--deep:#470710;--soft:#f3cfca;--back:#34343d;--back2:#1d1d23}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--rail2);color:var(--ink);font:16px/1.45 Hind,system-ui,sans-serif;overflow:hidden}
@@ -52,10 +54,6 @@ details{width:min(100%,420px);text-align:left;background:#0003;border-radius:12p
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 summary::after{content:"Change";margin-left:auto;color:var(--brass)}
 details[open] summary::after{content:"Done"}
-label.sw{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid #ffffff1a;cursor:pointer}
-label.sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:#0006;margin:0 0 0 auto;position:relative;flex:none;cursor:pointer}
-label.sw input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:var(--soft);transition:transform .15s}
-label.sw input:checked{background:var(--brass)}label.sw input:checked::after{transform:translateX(18px);background:#2a1a02}
 
 /* Top bar */
 #top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0003}
@@ -66,8 +64,7 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 .pips i{width:12px;height:12px;border-radius:50%;background:#d8d3c2}
 .pips .up{background:var(--red)}.pips .dn{background:var(--black)}
 #deal{flex:1;text-align:center;font-size:15px;line-height:1.25}
-#deal b{font:800 32px/1.05 Rokkitt,Georgia,serif;display:flex;justify-content:center;align-items:baseline;gap:8px}
-#deal b i{font:400 14px/1 Hind,system-ui,sans-serif;color:var(--soft)}
+#deal b{white-space:nowrap;font:800 clamp(20px,6.4vw,32px)/1.15 Rokkitt,Georgia,serif;display:flex;justify-content:center;align-items:baseline;gap:8px}
 #deal svg{width:15px;height:15px;fill:currentColor;vertical-align:-2px}
 
 /* Seats */
@@ -128,6 +125,8 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
 .seats button,.seats div{min-height:64px;border-radius:12px;background:#0004;display:grid;align-content:center;justify-items:center;padding:8px;font-weight:600}
 .seats small{color:var(--soft);font-weight:400;font-size:14px}
+#look{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(100%,420px);padding:6px 6px 6px 16px;border-radius:12px;background:#0003;font-weight:600}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--deep);min-height:44px;padding:6px 12px;border:1px solid #ffffff40;border-radius:10px;cursor:pointer}
 input[type=text]{font-size:16px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#0004;padding:6px 14px;width:200px;max-width:100%}
 
 /* Players, live tables, settings */
@@ -142,10 +141,8 @@ input[type=text]{font-size:16px;min-height:44px;border-radius:10px;border:1px so
 .avs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 .avs button{width:44px;height:44px;padding:5px;border-radius:50%;background:none;display:grid;place-items:center}
 .avs button:hover{background:#ffffff2e}.avs .av{width:34px;height:34px}
-.avs [aria-pressed=true],.swatch[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--brass)}
+.avs [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--brass)}
 button.small{padding:0 12px;border:solid #0000;border-width:5px 0;border-radius:10px/15px;background-clip:padding-box;font-size:14px;white-space:nowrap}
-.swatch{display:inline-flex;align-items:center;gap:8px}
-.swatch[data-theme]::before{content:"";width:20px;height:20px;border-radius:50%;background:#187454;border:2px solid var(--card)}.swatch[data-theme=blue]::before{background:#1d4f86}
 @media(max-width:460px){.avs{max-width:200px}}
 
 .end{text-align:center;display:grid;gap:6px;justify-items:center;width:100%}
@@ -173,8 +170,7 @@ dialog .row{margin-top:18px}
     <div id="live" hidden></div>
     <div id="paste" class="row" hidden><input type="text" id="code" placeholder="Table link or code" aria-label="Table link or code" autocomplete="off"><button id="enter">Join</button></div>
     <details><summary>Bots</summary><div class="seats" id="bots"></div><div id="botEdit"></div></details>
-    <details><summary>House rules</summary><div id="rules"></div></details>
-    <div class="row" id="themes"></div>
+    <label id="look">Table colour <select id="felts"><option value="green">Green</option><option value="blue">Blue</option><option value="black">Obsidian black</option><option value="red">Casino red</option></select></label>
   </section>
   <button id="back" hidden>← Back</button>
   <section id="lobby" class="lobby" hidden></section>
