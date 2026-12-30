@@ -1,7 +1,7 @@
 // One online table, run in the host's browser. It deals, checks every move, plays for bots
 // and absent players, and sends each player only their own view. It knows nothing about the network.
 import { Rules, Seat, secureRandom } from './rules';
-import { Action, State, act, actors, canPair, newMatch, viewFor } from './state';
+import { Action, State, act, actors, newMatch, viewFor } from './state';
 import { Thinker } from '../bots/hard';
 
 export interface Link {
@@ -26,6 +26,7 @@ export const AVATAR_COUNT = 8;
 export const BOTS: Bot[] = ['Asha', 'Bimal', 'Chitra', 'Dev'].map((name, avatar) => ({ name, avatar }));
 const BOT_DELAY = 700;
 const TRICK_DELAY = 1900; // leaves time to look at a finished trick
+const NEWS_DELAY = 1500; // for each moment on the centre screen, see `moments` in web/app.ts
 const AWAY_DELAY = 12_000; // a player who dropped gets this long to come back
 const IDLE_DELAY = 90_000; // a player who is here but not playing
 export const SILENT = 12_000; // no word from a browser for this long means it is gone
@@ -36,7 +37,7 @@ export class Table {
   private host: string | null = null; // the host's token
   private timer: ReturnType<typeof setTimeout> | undefined;
   private turnAt = Date.now();
-  private trickAt = 0;
+  private holdTo = 0; // bots wait until then, so everyone sees what just happened
   private open = true;
 
   constructor(private r: Saved, private keep: (r: Saved) => void) {
@@ -150,14 +151,17 @@ export class Table {
 
   /** Apply a move from a player or a bot. False when the rules refuse it. */
   private apply(seat: Seat, a: Action): boolean {
-    const before = this.r.game!.lastTrick;
+    const g = this.r.game!;
+    const { lastTrick, shown, pair, stake, single } = g;
     try {
       this.r.game = act(this.r.game!, seat, a, secureRandom);
     } catch {
       return false;
     }
-    if (a.t !== 'pair') this.turnAt = Date.now();
-    if (this.r.game.lastTrick && this.r.game.lastTrick !== before) this.trickAt = Date.now();
+    this.turnAt = Date.now();
+    const news = ['bid', 'handEnd', 'matchEnd'].includes(g.phase) ? 0
+      : g.single !== single ? 1 : Number(g.shown && !shown) + Number(g.pair !== pair) + Number(g.stake > stake);
+    this.holdTo = Date.now() + (g.lastTrick && g.lastTrick !== lastTrick ? TRICK_DELAY : 0) + news * NEWS_DELAY;
     return true;
   }
 
@@ -171,9 +175,7 @@ export class Table {
     const s = this.r.game;
     if (!s || s.phase === 'matchEnd') return null;
     if (s.phase === 'handEnd') return { seat: 0, at: this.turnAt + 20_000 };
-    const base = Math.max(this.turnAt + BOT_DELAY, this.trickAt + TRICK_DELAY);
-    const pair = ([0, 1, 2, 3] as Seat[]).find((i) => !this.r.seats[i] && canPair(s, i));
-    if (pair !== undefined) return { seat: pair, at: base - 300 };
+    const base = Math.max(this.turnAt + BOT_DELAY, this.holdTo);
     let next: { seat: Seat; at: number } | null = null;
     for (const seat of actors(s)) {
       const at = !this.r.seats[seat] ? base : base + (this.here(seat) ? IDLE_DELAY : AWAY_DELAY);

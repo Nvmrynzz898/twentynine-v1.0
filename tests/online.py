@@ -9,7 +9,7 @@ import atexit; atexit.register(lambda: [x.kill() for x in subs]); time.sleep(2)
 shots = pathlib.Path('/tmp/shots'); shots.mkdir(exist_ok=True)
 STATE = """()=>({mine:document.querySelector('#say').className, acts:[...document.querySelectorAll('#panel button')].map(b=>b.dataset.act),
  cards:[...document.querySelectorAll('#hand button:not([aria-disabled])')].map(b=>b.dataset.card), table:!document.querySelector('#top').hidden})"""
-errs = []; leaks = []; views = [[], [], [], []]
+dropped = False; errs = []; leaks = []; views = [[], [], [], []]
 
 def listen(pg, i):
     pg.on('pageerror', lambda e: errs.append((i, str(e))))
@@ -19,6 +19,7 @@ def listen(pg, i):
 def move(pg):
     s = pg.evaluate(STATE); a = s['acts']
     try:
+        if dropped and pg.is_visible('#skip'): pg.click('#skip', timeout=800); return
         if any('"next"' in x or x == 'again' for x in a): pg.click('#panel button', timeout=800); return 'next'
         if s['mine'] != 'mine': return
         if 'bid' in a: pg.click("[data-act='bid']" if int(pg.inner_text('#panel output')) < 18 else "[data-act*=pass]", timeout=800)
@@ -43,12 +44,13 @@ with sync_playwright() as p:
     print('three joined by link and started')
     pg[3].goto(link); pg[3].click('[data-take]'); pg[3].wait_for_selector('#top', state='visible'); print('fourth joined mid-game, replacing a bot')
     pg[4].goto(link); pg[4].wait_for_function("document.querySelector('#note').textContent.includes('full')"); print('fifth is told the table is full')
-    hands = 0; t0 = time.time(); dropped = False
+    hands = 0; t0 = time.time()
     while hands < 3 and time.time() - t0 < 240:
         for i in range(4):
-            if move(pg[i]) == 'next': hands += 1; pg[i].wait_for_timeout(300); break
+            move(pg[i])
+        hands = len({(v['handNo'], v['dealer']) for v in views[0] if v['phase'] in ('handEnd', 'matchEnd')})
         pg[0].wait_for_timeout(60)
-        if hands == 1 and not dropped and views[1][-1]['phase'] == 'play' and views[1][-1]['counts'][1] < 6:
+        if hands and not dropped and views[1][-1]['phase'] == 'play' and views[1][-1]['counts'][1] < 6:
             dropped = True; seat = views[1][-1]['seat']; hand = set(views[1][-1]['hand'])
             pg[1].goto('about:blank'); n = len(views[0])
             for _ in range(200):
@@ -68,7 +70,7 @@ with sync_playwright() as p:
             pg[0].wait_for_timeout(100)
         else: raise SystemExit(f'friend {i} did not reconnect')
     assert views[2][-1]['scores'] == before; print('host reloaded, everyone reconnected, score kept')
-    assert hands == 3, hands
+    assert hands >= 3 and dropped, (hands, dropped)
     # Leak check on everything each browser received.
     n = 0
     by = {}
