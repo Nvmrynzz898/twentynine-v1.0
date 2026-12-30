@@ -28,7 +28,7 @@ Good to know:
 
 A small Cloudflare Worker in `server/` does two jobs. It keeps names, friendships and the list of live tables. It also passes messages between players when a network blocks direct connections, as often happens between countries. Those messages are encrypted in the players' browsers. The free plan is enough, with no card.
 
-1. In Cloudflare, open **Workers & Pages** and import this repository. Name it as in `wrangler.toml`, leave the root directory as `/` and set the deploy command to `npx wrangler deploy`.
+1. In Cloudflare, open **Workers & Pages** and import this repository. Name it as in `wrangler.toml`, leave the root directory as `/` and set the deploy command to `npx wrangler deploy`. Set the production branch to `main` and turn off builds for other branches: preview builds fail, and unfinished work should not reach the live server.
 2. Put the Worker's address in `SERVER` in `build.mjs`, then run `npm run build` and commit `docs`.
 
 Until `SERVER` is set, there is no friends list, and friends on blocked networks may not get in.
@@ -54,6 +54,10 @@ A tag such as `v1.0.0` publishes a signed APK. It needs the repository secrets `
 | Friends and live tables | `web/friends.ts`, `server/` |
 
 Run `npm install` once, then `npm run build`. GitHub Pages serves the `docs` folder, so commit it to update the site.
+
+## Learn with it
+
+[`course/`](course/README.md) is a 2-hour course on shipping a product with Claude Code, GitHub and Cloudflare. This game is the example.
 
 ## Tests
 
