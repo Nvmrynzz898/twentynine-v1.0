@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { AVATAR_COUNT, BOTS, Link, Saved, Table } from '../engine/table';
-import { DEFAULT_RULES, seeded } from '../engine/rules';
-import { act, newMatch } from '../engine/state';
+import { DEFAULT_RULES } from '../engine/rules';
 
 const tok = (n: string): string => n.padEnd(20, '-');
 const blank = (): Saved => ({ code: 'abc', rules: DEFAULT_RULES, seats: [null, null, null, null], game: null, at: 0 });
@@ -169,29 +168,6 @@ test('bots stay with their seat when people sit elsewhere or leave', () => open(
   assert.equal(host.last('room').title, "Hana's table");
 }));
 
-/** A saved table in the middle of a hand that seat 0's team has already won. */
-function decided(): Saved {
-  const r = blank();
-  const s = newMatch({ double: false, single: false }, seeded(3), 3);
-  act(s, 0, { t: 'bid', n: 16 }, Math.random);
-  for (const p of [1, 2, 3] as const) act(s, p, { t: 'pass' }, Math.random);
-  act(s, 0, { t: 'trump', mode: 'suit', suit: 0 }, Math.random);
-  r.game = Object.assign(s, { points: [22, 1], tricks: [5, 1] });
-  return r;
-}
-
-test('any seated player may skip a decided hand, once; an open one goes on', () => open(({ r, join }) => {
-  const a = join('Ana', 1);
-  assert.equal(a.last('view').view.canSkip, true);
-  a.say({ t: 'act', a: { t: 'skip' } });
-  assert.deepEqual(r.game!.scores, [1, 0]);
-  assert.equal(a.last('view').view.phase, 'handEnd');
-  a.say({ t: 'act', a: { t: 'skip' } });
-  assert.deepEqual(r.game!.scores, [1, 0]);
-  a.say({ t: 'act', a: { t: 'next' } }).say({ t: 'act', a: { t: 'skip' } });
-  assert.equal(r.game!.phase, 'bid');
-}, decided()));
-
 test('safe() lets real messages through and drops odd ones', async () => {
   // Node cannot load peerjs directly, so bundle it as the build does.
   const { outputFiles } = await build({
@@ -205,9 +181,6 @@ test('safe() lets real messages through and drops odd ones', async () => {
     for (const m of [pick, room, { ...pick, taken: true }]) assert.ok(safe(m));
     for (const bad of [{ taken: 1 }, { title: 5 }, { title: 'x'.repeat(30) }, { players: [] }]) assert.ok(!safe({ ...pick, ...bad }));
     assert.ok(!safe({ ...room, host: 'yes' }));
-    const view = { hand: [1], counts: [1, 1, 1, 1], canSkip: true, result: { kind: 'bid', won: true, full: true } };
-    assert.ok(safe({ t: 'view', view }));
-    assert.ok(!safe({ t: 'view', view: { ...view, canSkip: '<b>' } }));
     for (const avatar of [8, -1, 0.5, '<b>', undefined]) {
       for (const m of [pick, room]) assert.ok(!safe({ ...m, players: m.players.map((p: any) => ({ ...p, avatar })) }));
     }

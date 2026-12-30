@@ -3,11 +3,9 @@
 import { NO_TRUMP, Suit, cardOf, partnerOf, pointsOf, shuffle, strengthOf, suitOf, teamOf } from '../engine/rules';
 import { Action, View, minBid } from '../engine/state';
 import { ASK, Sim } from './sim';
-import { simpleMove } from './simple';
 
 // Win chances the bot wants before it commits. Tuned with tests/arena.ts.
-// `slip` is the share of card plays made by rule of thumb instead, to keep the bots beatable.
-export const TUNING = { slip: 0.75, bid: 0.47, overPartner: 0.8, double: 0.3, redouble: 0.68, single: 0.75 };
+export const TUNING = { bid: 0.47, overPartner: 0.8, double: 0.3, redouble: 0.68, single: 0.75 };
 
 const ALL = Array.from({ length: 32 }, (_, i) => i);
 const maskOf = (cards: number[]): number => cards.reduce((m, c) => m | (1 << c), 0);
@@ -32,8 +30,9 @@ export class Thinker {
 
   constructor(private v: View, private rand: () => number, strength = 1, private tune = TUNING) {
     let goal = 0;
-    if (v.phase === 'bid') {
-      if (minBid(v, v.seat) > 28) this.forced = { t: 'pass' };
+    if (v.canPair) this.forced = { t: 'pair' };
+    else if (v.phase === 'bid') {
+      if (minBid(v) > 28) this.forced = { t: 'pass' };
       goal = 220;
     } else if (v.phase === 'trump') goal = 400;
     else if (v.phase === 'double' || v.phase === 'redouble') goal = 300;
@@ -45,7 +44,6 @@ export class Thinker {
       this.cards = v.legal.slice();
       if (v.canAsk) this.cards.push(ASK);
       if (this.cards.length === 1) this.forced = { t: 'play', card: this.cards[0] };
-      else if (rand() < tune.slip) this.forced = simpleMove(v);
       goal = 320;
     }
     if (v.phase === 'bid' || v.phase === 'trump') {
@@ -89,7 +87,7 @@ export class Thinker {
     const v = this.v;
     const n = Math.max(1, this.rounds);
     if (v.phase === 'bid') {
-      const need = minBid(v, v.seat);
+      const need = minBid(v);
       const partnerHolds = v.bidder === partnerOf(v.seat);
       const p = Math.max(...this.trumps.map((_, i) => this.chance(i, need)));
       return p >= (partnerHolds ? this.tune.overPartner : this.tune.bid) ? { t: 'bid', n: need } : { t: 'pass' };
@@ -130,7 +128,7 @@ export class Thinker {
     s.shown = s.must = s.over = s.broke = s.bestTrump = false;
     s.target = v.bid || 16;
     s.single = s.pair = -1;
-    s.p0 = s.p1 = s.done = s.n = s.tp = 0;
+    s.p0 = s.p1 = s.done = s.open = s.n = s.tp = 0;
     s.pairRule = v.rules.pair;
     s.lastRule = v.rules.lastTrick;
     return s;
@@ -259,6 +257,7 @@ export class Thinker {
     s.must = v.mustTrump;
     [s.p0, s.p1] = v.points;
     s.done = v.tricks[0] + v.tricks[1];
+    for (let i = 0; i < 4; i++) if (v.pairOpen[i]) s.open |= 1 << i;
 
     const asideHidden = v.asideOut && v.seat !== v.bidder;
     let gone = maskOf(v.history.map((p) => p.card)) | maskOf(this.myCards());

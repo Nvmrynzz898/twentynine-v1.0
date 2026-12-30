@@ -14,7 +14,7 @@ export type Action =
   | { t: 'double' }
   | { t: 'single' }
   | { t: 'ask' } // ask to see the trump
-  | { t: 'skip' } // end a hand whose score can no longer change
+  | { t: 'pair' }
   | { t: 'play'; card: Card }
   | { t: 'next' };
 
@@ -25,7 +25,6 @@ export interface HandResult {
   value: number;
   points: [number, number];
   target: number;
-  full?: boolean; // the bidders took all eight tricks
 }
 
 export interface State {
@@ -60,6 +59,7 @@ export interface State {
   lastTrick: { plays: Play[]; winner: Seat; points: number } | null;
   tricks: [number, number];
   points: [number, number];
+  pairOpen: boolean[];
   pair: Seat | null;
   history: Play[];
   /** Cards the whole table has seen in someone's hand (seventh card, declared pair). */
@@ -79,7 +79,7 @@ export interface View extends Omit<State, 'hands' | 'stock' | 'aside' | 'singleS
   saidSingle: boolean;
   legal: Card[];
   canAsk: boolean;
-  canSkip: boolean;
+  canPair: boolean;
 }
 
 export class IllegalAction extends Error {}
@@ -125,6 +125,7 @@ function deal(s: State, rand: () => number): State {
     lastTrick: null,
     tricks: [0, 0],
     points: [0, 0],
+    pairOpen: [false, false, false, false],
     pair: null,
     history: [],
     known: [],
@@ -134,21 +135,15 @@ function deal(s: State, rand: () => number): State {
   return s;
 }
 
-/** Seats that may act right now. Skipping a decided hand is separate: see `settled`. */
+/** Seats that may act right now. Declaring a pair is separate: see `canPair`. */
 export function actors(s: State): Seat[] {
   if (s.phase === 'handEnd' || s.phase === 'matchEnd') return [];
   if (s.phase === 'single') return ([0, 1, 2, 3] as Seat[]).filter((i) => s.singleSaid[i] === null);
   return [s.turn];
 }
 
-/**
- * The lowest bid a seat may make. Bidding is one against one: the player who comes later in the deal
- * may match the bid and then holds it, and the earlier one has to go higher.
- */
-export function minBid(s: Pick<State, 'bid' | 'bidder' | 'dealer'>, seat: Seat): number {
-  if (s.bidder === null) return MIN_BID;
-  const place = (x: number): number => (x - s.dealer + 3) & 3;
-  return place(seat) > place(s.bidder) ? s.bid : s.bid + 1;
+export function minBid(s: { bid: number }): number {
+  return s.bid ? s.bid + 1 : MIN_BID;
 }
 
 export function legalCards(s: State, seat: Seat): Card[] {
@@ -172,37 +167,11 @@ export function canAsk(s: State, seat: Seat): boolean {
   );
 }
 
-/**
- * Whether the bidders are sure to win (true) or lose (false) this hand, or null while it is open.
- * It uses only what the whole table knows, so offering a skip never gives away a hidden trump or pair.
- */
-export function settled(s: State): boolean | null {
-  if (s.phase !== 'play' || s.single !== null) return null;
-  const us = teamOf(s.bidder!);
-  const got = s.points[us];
-  const theirs = s.points[us ? 0 : 1];
-  const left = (s.rules.lastTrick ? 29 : 28) - got - theirs;
-  // Can a pair still move the target? Once trump is shown, a team with points would have declared it.
-  const gone = (r: number): boolean => s.history.some((p) => p.card === cardOf(s.trump!, r));
-  const alive = s.rules.pair && s.pair === null && !(s.shown && (s.trump === NO_TRUMP || gone(K) || gone(Q)));
-  const low = alive && (!s.shown || !got) ? pairTarget(s.target, true) : s.target;
-  const high = alive && (!s.shown || !theirs) ? pairTarget(s.target, false) : s.target;
-  if (got + left < low) return false;
-  // Until the defenders take a trick, a full hand is still on.
-  return got >= high && s.tricks[us ? 0 : 1] > 0 ? true : null;
-}
-
-/** A pair counts by itself: when trump is shown, or as soon after that as its team has a point. */
-function settlePair(s: State): void {
-  if (!s.rules.pair || !s.shown || s.pair !== null || s.single !== null || s.trump === null || s.trump === NO_TRUMP) return;
-  const k = cardOf(s.trump, K);
-  const q = cardOf(s.trump, Q);
-  const seat = s.hands.findIndex((h) => h.includes(k) && h.includes(q));
-  if (seat < 0 || s.points[teamOf(seat)] < 1) return;
-  s.pair = seat as Seat;
-  s.target = pairTarget(s.target, teamOf(seat) === teamOf(s.bidder!));
-  s.known = s.known.filter((x) => x.card !== k && x.card !== q);
-  s.known.push({ seat: s.pair, card: k }, { seat: s.pair, card: q });
+export function canPair(s: State, seat: Seat): boolean {
+  if (!s.rules.pair || s.phase !== 'play' || !s.shown || s.pair !== null || !s.pairOpen[seat]) return false;
+  if (s.trump === null || s.trump === NO_TRUMP || s.points[teamOf(seat)] < 1) return false;
+  const h = s.hands[seat];
+  return h.includes(cardOf(s.trump, K)) && h.includes(cardOf(s.trump, Q));
 }
 
 /** Apply one action. Throws IllegalAction and leaves `s` unchanged when it is not allowed. */
@@ -212,11 +181,12 @@ export function act(s: State, seat: Seat, a: Action, rand: () => number): State 
     s.dealer = nextSeat(s.dealer);
     return deal(s, rand);
   }
-  if (a.t === 'skip') {
-    const won = settled(s);
-    if (won === null) return no('This hand is not decided yet.');
-    s.trick = [];
-    return endHand(s, won);
+  if (a.t === 'pair') {
+    if (!canPair(s, seat)) no('You cannot declare a pair now.');
+    s.pair = seat;
+    s.target = pairTarget(s.target, teamOf(seat) === teamOf(s.bidder!));
+    s.known.push({ seat, card: cardOf(s.trump!, K) }, { seat, card: cardOf(s.trump!, Q) });
+    return s;
   }
   if (!actors(s).includes(seat)) no('It is not your turn.');
 
@@ -238,7 +208,7 @@ export function act(s: State, seat: Seat, a: Action, rand: () => number): State 
 
 function bidStep(s: State, seat: Seat, a: Action, rand: () => number): State {
   if (a.t === 'bid') {
-    if (!Number.isInteger(a.n) || a.n < minBid(s, seat) || a.n > MAX_BID) no('That bid is too low or too high.');
+    if (!Number.isInteger(a.n) || a.n < minBid(s) || a.n > MAX_BID) no('That bid is too low or too high.');
     s.bid = a.n;
     s.bidder = seat;
     s.bids[seat] = a.n;
@@ -253,14 +223,14 @@ function bidStep(s: State, seat: Seat, a: Action, rand: () => number): State {
     s.handNo--;
     return deal(s, rand);
   }
-  // The holder of the bid faces one player at a time, in deal order, until one of the two passes.
-  const next = [1, 2, 3, 4].map((i) => ((s.dealer + i) & 3) as Seat)
-    .find((i) => !s.passed[i] && i !== s.bidder && minBid(s, i) <= MAX_BID);
-  if (next === undefined) {
+  if (s.bidder !== null && (s.bid === MAX_BID || (live.length === 1 && live[0] === s.bidder))) {
     s.phase = 'trump';
-    s.turn = s.bidder!;
+    s.turn = s.bidder;
     s.target = s.bid;
-  } else s.turn = next;
+    return s;
+  }
+  do s.turn = nextSeat(s.turn);
+  while (s.passed[s.turn]);
   return s;
 }
 
@@ -355,7 +325,6 @@ function show(s: State): void {
     s.known.push({ seat: s.bidder!, card: s.aside });
     s.aside = null;
   }
-  settlePair(s);
 }
 
 /** If the seventh card is the bidder's only card left, it has to come up. */
@@ -382,6 +351,7 @@ function playStep(s: State, seat: Seat, a: Action): State {
   s.trick.push(p);
   s.history.push(p);
   s.mustTrump = false;
+  s.pairOpen[seat] = false;
 
   if (s.trick.length < (s.single === null ? 4 : 3)) {
     s.turn = nextSeat(seat);
@@ -403,13 +373,13 @@ function endTrick(s: State): State {
   s.lastTrick = { plays: s.trick, winner: w, points: pts };
   s.trick = [];
   s.turn = w;
+  s.pairOpen = [0, 1, 2, 3].map((i) => s.shown && s.single === null && teamOf(i) === team);
 
   if (s.single !== null) {
     if (w !== s.single) return endHand(s, false);
     return last ? endHand(s, true) : s;
   }
   if (last) return endHand(s, s.points[teamOf(s.bidder!)] >= s.target);
-  settlePair(s);
   autoShow(s);
   return s;
 }
@@ -417,10 +387,10 @@ function endTrick(s: State): State {
 function endHand(s: State, won: boolean): State {
   const single = s.single !== null;
   const team = teamOf(single ? s.single! : s.bidder!);
-  const full = !single && won && s.tricks[team] === 8;
-  const value = single ? SINGLE_VALUE : s.stake + (full ? 1 : 0);
+  const value = single ? SINGLE_VALUE : s.stake;
+  s.pairOpen = [false, false, false, false];
   s.shown = true;
-  s.result = { kind: single ? 'single' : 'bid', won, team, value, points: [...s.points], target: s.target, ...(full && { full }) };
+  s.result = { kind: single ? 'single' : 'bid', won, team, value, points: [...s.points], target: s.target };
   s.scores[team] += won ? value : -value;
   if (s.scores[team] >= MATCH) s.winner = team;
   else if (s.scores[team] <= -MATCH) s.winner = team ? 0 : 1;
@@ -446,7 +416,8 @@ export function viewFor(s: State, seat: Seat): View {
     turn: s.turn,
     legal: legalCards(s, seat),
     canAsk: canAsk(s, seat),
-    canSkip: settled(s) !== null,
+    canPair: canPair(s, seat),
+    pairOpen: s.pairOpen,
   };
   return structuredClone(v);
 }
