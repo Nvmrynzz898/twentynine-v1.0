@@ -24,11 +24,10 @@ export interface Saved {
 
 export const AVATAR_COUNT = 8;
 export const BOTS: Bot[] = ['Asha', 'Bimal', 'Chitra', 'Dev'].map((name, avatar) => ({ name, avatar }));
-const BOT_DELAY = 700;
-const TRICK_DELAY = 1900; // leaves time to look at a finished trick
-const NEWS_DELAY = 1500; // for each moment on the centre screen, see `moments` in web/screen.ts
+const BOT_DELAY = 930;
+const TRICK_DELAY = 2530; // leaves time to look at a finished trick
+const NEWS_DELAY = 2000; // for each moment on the centre screen, see `moments` in web/screen.ts
 const AWAY_DELAY = 12_000; // a player who dropped gets this long to come back
-const IDLE_DELAY = 90_000; // a player who is here but not playing
 export const SILENT = 12_000; // no word from a browser for this long means it is gone
 
 export class Table {
@@ -37,6 +36,7 @@ export class Table {
   private host: string | null = null; // the host's token
   private timer: ReturnType<typeof setTimeout> | undefined;
   private turnAt = Date.now();
+  private lostAt = 0; // when a player last dropped
   private holdTo = 0; // bots wait until then, so everyone sees what just happened
   private open = true;
 
@@ -99,6 +99,7 @@ export class Table {
   closed(link: Link): void {
     this.waiting.delete(link);
     if (!this.links.delete(link) || !this.open) return;
+    this.lostAt = Date.now();
     this.room();
     this.plan();
   }
@@ -152,14 +153,15 @@ export class Table {
   /** Apply a move from a player or a bot. False when the rules refuse it. */
   private apply(seat: Seat, a: Action): boolean {
     const g = this.r.game!;
-    const { lastTrick, shown, pair, stake, single } = g;
+    const { lastTrick, shown, pair, stake, single, phase } = g;
     try {
       this.r.game = act(this.r.game!, seat, a, secureRandom);
     } catch {
       return false;
     }
     this.turnAt = Date.now();
-    const news = ['bid', 'handEnd', 'matchEnd'].includes(g.phase) ? 0
+    const news = g.phase === 'bid' ? Number(phase !== 'bid' && phase !== 'handEnd') // a cancelled hand
+      : g.phase === 'handEnd' || g.phase === 'matchEnd' ? 0
       : g.single !== single ? 1 : Number(g.shown && !shown) + Number(g.pair !== pair) + Number(g.stake > stake);
     this.holdTo = Date.now() + (g.lastTrick && g.lastTrick !== lastTrick ? TRICK_DELAY : 0) + news * NEWS_DELAY;
     return true;
@@ -178,7 +180,8 @@ export class Table {
     const base = Math.max(this.turnAt + BOT_DELAY, this.holdTo);
     let next: { seat: Seat; at: number } | null = null;
     for (const seat of actors(s)) {
-      const at = !this.r.seats[seat] ? base : base + (this.here(seat) ? IDLE_DELAY : AWAY_DELAY);
+      if (this.here(seat)) continue; // no hurry for a player who is here
+      const at = !this.r.seats[seat] ? base : Math.max(base, this.lostAt) + AWAY_DELAY;
       if (!next || at < next.at) next = { seat, at };
     }
     return next;

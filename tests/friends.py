@@ -54,11 +54,11 @@ with sync_playwright() as p:
     assert not ana.evaluate("[...document.querySelectorAll('.who')].some(e=>e.scrollWidth>e.clientWidth+1)"), 'a name is cut off'
     ana.wait_for_timeout(500); ana.screenshot(path=shots / 'named.png')
     assert '<b>Kamal' in ana.inner_text('#mid') or free == '2', ana.inner_text('#mid')
-    eve.click('#menu'); eve.wait_for_selector('#folk [data-bond=ask] >> nth=0'); eve.screenshot(path=shots / 'menu.png'); print('started; friends can be added from the menu')
+    eve.click('#mates'); eve.wait_for_selector('#folk [data-bond=ask] >> nth=0'); eve.screenshot(path=shots / 'menu.png'); print('started; friends can be added at the table')
 
     raj.click('#leave'); assert raj.is_visible('#sure :text("A bot takes your seat")'); raj.click('#stay'); assert raj.is_visible('#top')
     raj.click('#leave'); raj.click('#go'); raj.wait_for_selector('[data-table]')
-    ana.click('#menu'); ana.click('#quit'); ana.click('#go'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
+    ana.click('#leave'); ana.click('#go'); raj.wait_for_selector('#live p:has-text("No live tables")'); print('the table is gone when the host leaves')
     raj.click('#live summary'); raj.click('#live [data-bond=drop]'); ana.wait_for_selector('#live p:has-text("Add friends when")'); print('friend removed on both sides')
     ana.click('[data-theme=blue]'); ana.reload(); assert ana.evaluate('document.documentElement.dataset.theme') == 'blue'; fits(ana, 'blue')
 

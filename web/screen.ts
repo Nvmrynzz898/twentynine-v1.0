@@ -12,13 +12,14 @@ export interface Moment {
   ms?: number; // time on show
 }
 
-const SHOW = 1500; // bots wait as long for each moment: NEWS_DELAY in engine/table.ts
+const SHOW = 2000; // bots wait as long for each moment: NEWS_DELAY in engine/table.ts
 const signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
 const ended = (v: View): boolean => v.phase === 'handEnd' || v.phase === 'matchEnd';
 
 /** What there is to announce about the step from one view to the next. `who` names a seat. */
 export function moments(old: View | null, v: View, who: (seat: number) => string): Moment[] {
   if (!old || old.handNo !== v.handNo) return [];
+  if (v.phase === 'bid') return old.phase === 'bid' ? [] : [{ title: 'Redeal', sub: 'Seventh card needs two more of its suit. Bid again', tone: 'bad' }];
   const list: Moment[] = [];
   if (v.single !== null && old.single === null) {
     list.push({ title: 'Single hand', sub: `${who(v.single)} ${v.single === v.seat ? 'play' : 'plays'} alone` });
@@ -57,7 +58,7 @@ function endMoment(v: View): Moment {
     sub: r.full ? `Full hand! ${score}` : score,
     tone: won ? 'good' : 'bad',
     confetti: won ? (match ? 220 : 90) : 0,
-    ms: match ? 3200 : 2200,
+    ms: match ? 4250 : 2900,
   };
 }
 
@@ -81,7 +82,7 @@ export async function flash(list: Moment[], same: () => boolean): Promise<void> 
 }
 
 const COLORS = ['#f0bf4c', '#fffdf5', '#c3202f', '#3fb488', '#4a90e2'];
-const FALL = 2.6; // seconds
+const FALL = 2.6; // in units of 1.33 seconds
 let falling = 0;
 
 function confetti(count: number): void {
@@ -100,7 +101,7 @@ function confetti(count: number): void {
   }));
   const start = performance.now();
   const frame = (now: number): void => {
-    const t = Math.max(0, now - start) / 1000;
+    const t = Math.max(0, now - start) / 1330;
     c.clearRect(0, 0, w, h);
     if (t > FALL) return;
     c.globalAlpha = Math.min(1, (FALL - t) * 2);

@@ -59,16 +59,16 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 
 /* Top bar */
 #top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0003}
-.six{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.15}
-.six b{display:block;font:800 24px/1 Rokkitt,Georgia,serif}
-.pips{width:30px;height:42px;border-radius:4px;background:var(--card);display:grid;grid-template-columns:1fr 1fr;place-items:center;padding:4px 3px;flex:none}
-.pips i{width:8px;height:8px;border-radius:50%;background:#d8d3c2}
+.six{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:600;line-height:1.1}
+#us{flex-direction:row-reverse;text-align:right;color:var(--brass)}
+.six b{display:block;font:800 40px/1 Rokkitt,Georgia,serif}
+.pips{width:46px;height:64px;border-radius:6px;background:var(--card);display:grid;grid-template-columns:1fr 1fr;place-items:center;padding:6px 5px;flex:none}
+.pips i{width:12px;height:12px;border-radius:50%;background:#d8d3c2}
 .pips .up{background:var(--red)}.pips .dn{background:var(--black)}
 #deal{flex:1;text-align:center;font-size:15px;line-height:1.25}
-#deal b{font:800 24px/1.1 Rokkitt,Georgia,serif;display:flex;justify-content:center;align-items:baseline;gap:8px}
+#deal b{font:800 32px/1.05 Rokkitt,Georgia,serif;display:flex;justify-content:center;align-items:baseline;gap:8px}
 #deal b i{font:400 14px/1 Hind,system-ui,sans-serif;color:var(--soft)}
 #deal svg{width:15px;height:15px;fill:currentColor;vertical-align:-2px}
-#menu{padding:8px 12px}
 
 /* Seats */
 #mid{flex:1;display:grid;grid-template:auto minmax(0,1fr) / minmax(74px,1fr) minmax(0,2.6fr) minmax(74px,1fr);grid-template-areas:"n n n" "w t e";padding:8px;min-height:0}
@@ -82,22 +82,22 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 #trick .c{position:absolute;left:50%;top:50%;margin:calc(var(--w)*-.7) 0 0 calc(var(--w)*-.5)}
 #trick .p0{transform:translate(0,52%)}#trick .p1{transform:translate(86%,0) rotate(5deg)}#trick .p2{transform:translate(0,-52%)}#trick .p3{transform:translate(-86%,0) rotate(-5deg)}
 #trick .p0{--from:0 26vh}#trick .p1{--from:min(34vw,360px) 0}#trick .p2{--from:0 -22vh}#trick .p3{--from:max(-34vw,-360px) 0}
-#trick .new{animation:drop .28s cubic-bezier(.2,.7,.3,1)}
+#trick .new{animation:drop .37s cubic-bezier(.2,.7,.3,1)}
 #trick .old .c{filter:brightness(.8)}
 #trick .win{box-shadow:0 0 0 4px var(--brass),0 4px 12px #0008;z-index:2}
 @keyframes drop{from{opacity:.2;translate:var(--from);scale:.75}}
 /* The won trick waits, then slides to its winner. translate leaves the .p0 to .p3 transforms alone. */
 #pile.sweep0{--to:0 34vh}#pile.sweep1{--to:min(38vw,420px) 0}#pile.sweep2{--to:0 -30vh}#pile.sweep3{--to:max(-38vw,-420px) 0}
-#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .c{animation:drop 0s,sweep .35s .75s ease-in forwards}
-#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .new{animation-duration:.28s,.35s}
+#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .c{animation:drop 0s,sweep .47s 1s ease-in forwards}
+#pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .new{animation-duration:.37s,.47s}
 @keyframes sweep{to{translate:var(--to);scale:.6;opacity:0}}
 /* Centre screen: an LED sign that lights up for big moments */
-#board{--lit:var(--brass);position:absolute;left:50%;top:50%;translate:-50% -50%;scale:.9;z-index:6;width:min(320px,76vw);padding:18px 16px;display:grid;gap:8px;justify-items:center;text-align:center;border-radius:14px;border:5px dotted var(--lit);background:radial-gradient(#ffffff14 1px,#0000 1.4px) 0 0/5px 5px,#0a0c0b;box-shadow:0 0 0 5px #0a0c0b,0 0 0 7px #5a3a1c,0 10px 40px #000c;color:var(--lit);opacity:0;pointer-events:none;transition:opacity .15s,scale .15s}
+#board{--lit:var(--brass);position:absolute;left:50%;top:50%;translate:-50% -50%;scale:.9;z-index:6;width:min(360px,86vw);padding:18px 12px;display:grid;gap:8px;justify-items:center;text-align:center;border-radius:14px;border:5px dotted var(--lit);background:radial-gradient(#ffffff14 1px,#0000 1.4px) 0 0/5px 5px,#0a0c0b;box-shadow:0 0 0 5px #0a0c0b,0 0 0 7px #5a3a1c,0 10px 40px #000c;color:var(--lit);opacity:0;pointer-events:none;transition:opacity .15s,scale .15s}
 #board.on{opacity:1;scale:1}#board.good{--lit:#6df0a0}#board.bad{--lit:#ff7a6b}
-#board b{display:flex;align-items:center;justify-content:center;gap:10px;font:800 clamp(30px,9vw,42px)/1 Rokkitt,Georgia,serif;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 14px var(--lit)}
-#board svg{width:36px;height:36px;fill:currentColor;flex:none}
-#board span{overflow-wrap:anywhere}#boardSub{color:var(--ink);font-weight:600;line-height:1.3}
-#board.on b{animation:lit .5s steps(2) 2}
+#board b{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font:800 clamp(24px,7.6vw,38px)/1 Rokkitt,Georgia,serif;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 14px var(--lit)}
+#board svg{width:.9em;height:.9em;fill:currentColor;flex:none}
+#boardSub{overflow-wrap:anywhere;color:var(--ink);font-weight:600;line-height:1.3}
+#board.on b{animation:lit .67s steps(2) 2}
 @keyframes lit{50%{opacity:.35}}
 #confetti{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 #tools{position:absolute;top:8px;right:8px;z-index:3;display:grid;justify-items:end}#tools [aria-pressed=true]{background-color:#ffffff40}
@@ -121,8 +121,8 @@ label.sw input:checked{background:var(--brass)}label.sw input:checked::after{tra
 #hand button.c:hover,#hand button.c:focus-visible{transform:translateY(-12px);background:var(--card)}
 #hand .off{filter:brightness(.62)}
 #hand .aside{margin-left:14px}
-#hand.deal .slot{animation:deal .28s ease-out backwards}
-#hand.deal .slot:nth-child(2){animation-delay:40ms}#hand.deal .slot:nth-child(3){animation-delay:80ms}#hand.deal .slot:nth-child(4){animation-delay:120ms}#hand.deal .slot:nth-child(5){animation-delay:160ms}#hand.deal .slot:nth-child(6){animation-delay:200ms}#hand.deal .slot:nth-child(7){animation-delay:240ms}#hand.deal .slot:nth-child(8){animation-delay:280ms}
+#hand.deal .slot{animation:deal .37s ease-out backwards}
+#hand.deal .slot:nth-child(2){animation-delay:53ms}#hand.deal .slot:nth-child(3){animation-delay:107ms}#hand.deal .slot:nth-child(4){animation-delay:160ms}#hand.deal .slot:nth-child(5){animation-delay:213ms}#hand.deal .slot:nth-child(6){animation-delay:266ms}#hand.deal .slot:nth-child(7){animation-delay:320ms}#hand.deal .slot:nth-child(8){animation-delay:373ms}
 @keyframes deal{from{opacity:0;translate:0 -30vh;rotate:-12deg}}
 .lobby{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px 18px;text-align:center}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
@@ -152,13 +152,13 @@ button.small{padding:0 12px;border:solid #0000;border-width:5px 0;border-radius:
 .end h2{font-size:30px}
 dialog{color:var(--ink);background:var(--deep);border:0;border-radius:16px;max-width:min(560px,92vw);max-height:86%;padding:22px;box-shadow:0 10px 50px #000a}
 dialog::backdrop{background:#000a}
-dialog h2{font-size:30px;margin-bottom:12px}dialog dt{font-weight:600;color:var(--brass);margin-top:10px}dialog dd{margin:0}
+dialog h2{font-size:30px;margin-bottom:12px}
 dialog .row{margin-top:18px}
 @media(max-height:620px){#mid{padding:2px 8px}#say{min-height:0}#hand{padding-top:12px}.seat .minis{display:none}}
 #live{width:min(100%,420px);display:grid;gap:12px}#folk h3{margin:0 0 8px}#folk:not(:empty){margin-bottom:18px}
 .who .av{margin-right:5px}.seats .row{gap:6px;flex-wrap:nowrap}.seats .row button{padding:8px 10px}
 @media(max-width:600px){#w .who,#e .who{display:grid;justify-items:center;border-radius:12px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.15;max-width:78px}#w .av,#e .av{margin:0}}
-#back{align-self:flex-start;margin:10px 0 0 10px}#mid{position:relative}#leave{position:absolute;top:8px;left:8px;z-index:3}
+#back{align-self:flex-start;margin:10px 0 0 10px}#mid{position:relative}#exits{position:absolute;top:8px;left:8px;z-index:3;display:grid;justify-items:start}
 </style>
 </head>
 <body>
@@ -175,13 +175,12 @@ dialog .row{margin-top:18px}
     <details><summary>Bots</summary><div class="seats" id="bots"></div><div id="botEdit"></div></details>
     <details><summary>House rules</summary><div id="rules"></div></details>
     <div class="row" id="themes"></div>
-    <button id="how">How to play</button>
   </section>
   <button id="back" hidden>← Back</button>
   <section id="lobby" class="lobby" hidden></section>
-  <div id="top" hidden><div class="six" id="them"></div><div id="deal"></div><div class="six" id="us"></div><button id="menu">Menu</button></div>
+  <div id="top" hidden><div class="six" id="them"></div><div id="deal"></div><div class="six" id="us"></div></div>
   <div id="mid" hidden>
-    <button id="leave" class="small">Leave</button>
+    <div id="exits"><button id="leave" class="small">Leave</button><button id="mates" class="small" hidden>Friends</button></div>
     <div id="tools"><button id="last" class="small" hidden>Last hand</button><button id="skip" class="small go" hidden>Skip</button></div>
     <div class="seat" id="n" style="grid-area:n"></div><div class="seat" id="w" style="grid-area:w"></div>
     <div id="trick"><div id="toast" role="status"></div><div id="pile"></div><div id="board" role="status"><b id="boardTitle"></b><span id="boardSub"></span></div></div>
@@ -195,22 +194,9 @@ dialog .row{margin-top:18px}
   <p id="sureText"></p>
   <div class="row"><button class="go" id="stay">Stay</button><button id="go">Leave</button></div>
 </dialog>
-<dialog id="help">
+<dialog id="help" aria-label="Friends">
   <div id="folk"></div>
-  <h2>How to play</h2>
-  <dl>
-    <dt>Goal</dt><dd>Partners sit opposite. The bidding team must win its bid in card points. First to +6 wins the match; −6 loses it.</dd>
-    <dt>Cards, high to low</dt><dd>J (3 points), 9 (2), A (1), 10 (1), K, Q, 8, 7. Gold dots show the points. The pack holds 28.</dd>
-    <dt>Bidding</dt><dd>You bid from 16 to 28 on your first four cards, one against one. The player who comes later may match the bid and then holds it. The other must go higher or pass. Whoever is left meets the next player. The winner picks a hidden trump.</dd>
-    <dt>Trump</dt><dd>Follow suit if you can. If you can't, you may ask to see the trump. You must then play a trump if you hold one. Cards played before that have no trump power.</dd>
-    <dt>Pair</dt><dd>King and queen of trump in one hand. It counts by itself when the trump is shown, if that team has at least 1 point. If not, it counts at their first point, as long as both cards are still in hand. It moves the target by 4, within 16 to 28: down for the bidders, up for the defenders.</dd>
-    <dt>Double and redouble</dt><dd>Defenders may double after the trump is picked. Bidders may redouble. The hand is then worth 2 or 4.</dd>
-    <dt>Full hand</dt><dd>Bidders who take all eight tricks score 1 extra: +2, doubled +3, redoubled +5.</dd>
-    <dt>Skip</dt><dd>When the score of a hand can no longer change, anyone can end it.</dd>
-    <dt>Seventh card and joker</dt><dd>The bidder can let their seventh card set the trump. It stays aside until shown. A joker means no trump.</dd>
-    <dt>Single hand</dt><dd>Play alone, without a trump, and win all eight tricks. It is worth 3 either way.</dd>
-  </dl>
-  <div class="row"><button class="go" id="closeHelp">Close</button><button id="quit" hidden>Leave table</button></div>
+  <div class="row"><button class="go" id="closeHelp">Close</button></div>
 </dialog>
 <script type="module">/*APP*/</script>
 </body>

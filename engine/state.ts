@@ -224,10 +224,10 @@ export function act(s: State, seat: Seat, a: Action, rand: () => number): State 
     case 'bid':
       return bidStep(s, seat, a, rand);
     case 'trump':
-      return trumpStep(s, a);
+      return trumpStep(s, a, rand);
     case 'double':
     case 'redouble':
-      return doubleStep(s, seat, a);
+      return doubleStep(s, seat, a, rand);
     case 'single':
       return singleStep(s, seat, a);
     case 'play':
@@ -235,6 +235,17 @@ export function act(s: State, seat: Seat, a: Action, rand: () => number): State 
   }
   return no('Nothing to do now.');
 }
+
+/** The hand does not count: the next player deals a new one and bidding starts again. */
+function redeal(s: State, rand: () => number): State {
+  s.dealer = nextSeat(s.dealer);
+  s.handNo--;
+  return deal(s, rand);
+}
+
+/** A seventh card needs at least two more of its suit in the bidder's other seven cards. */
+export const backsSeventh = (others: Card[], seventh: Card): boolean =>
+  others.filter((c) => suitOf(c) === suitOf(seventh)).length > 1;
 
 function bidStep(s: State, seat: Seat, a: Action, rand: () => number): State {
   if (a.t === 'bid') {
@@ -248,10 +259,7 @@ function bidStep(s: State, seat: Seat, a: Action, rand: () => number): State {
 
   const live = ([0, 1, 2, 3] as Seat[]).filter((i) => !s.passed[i]);
   if (!live.length) {
-    // Everyone passed: the next player deals a new hand.
-    s.dealer = nextSeat(s.dealer);
-    s.handNo--;
-    return deal(s, rand);
+    return redeal(s, rand); // everyone passed
   }
   // The holder of the bid faces one player at a time, in deal order, until one of the two passes.
   const next = [1, 2, 3, 4].map((i) => ((s.dealer + i) & 3) as Seat)
@@ -264,7 +272,7 @@ function bidStep(s: State, seat: Seat, a: Action, rand: () => number): State {
   return s;
 }
 
-function trumpStep(s: State, a: Action): State {
+function trumpStep(s: State, a: Action, rand: () => number): State {
   if (a.t !== 'trump') return no('Choose the trump.');
   if (a.mode === 'suit') {
     if (!Number.isInteger(a.suit) || a.suit! < 0 || a.suit! > 3) no('Choose a suit.');
@@ -281,16 +289,16 @@ function trumpStep(s: State, a: Action): State {
     s.turn = nextSeat(s.bidder!);
     return s;
   }
-  return dealRest(s);
+  return dealRest(s, rand);
 }
 
-function doubleStep(s: State, seat: Seat, a: Action): State {
+function doubleStep(s: State, seat: Seat, a: Action, rand: () => number): State {
   if (a.t !== 'double' && a.t !== 'pass') return no('Double or pass.');
   const lastAsked = s.phase === 'double' ? partnerOf(nextSeat(s.bidder!)) : partnerOf(s.bidder!);
   if (a.t === 'double') {
     if (s.phase === 'redouble') {
       s.stake = 4;
-      return dealRest(s);
+      return dealRest(s, rand);
     }
     s.stake = 2;
     s.doubler = seat;
@@ -298,17 +306,18 @@ function doubleStep(s: State, seat: Seat, a: Action): State {
     s.turn = s.bidder!;
     return s;
   }
-  if (seat === lastAsked) return dealRest(s);
+  if (seat === lastAsked) return dealRest(s, rand);
   s.turn = partnerOf(seat);
   return s;
 }
 
-function dealRest(s: State): State {
+function dealRest(s: State, rand: () => number): State {
   for (let i = 0; i < 4; i++) s.hands[i].push(...s.stock.slice(i * 4, i * 4 + 4));
   s.stock = [];
   if (s.mode === 'seventh') {
     // The third card of the second deal is the bidder's seventh card.
     s.aside = s.hands[s.bidder!].splice(6, 1)[0];
+    if (!backsSeventh(s.hands[s.bidder!], s.aside)) return redeal(s, rand);
     s.trump = suitOf(s.aside);
   }
   if (s.rules.single) {

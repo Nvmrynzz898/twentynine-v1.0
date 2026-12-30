@@ -83,6 +83,6 @@ with sync_playwright() as p:
             for o, w in group.items():
                 if o != s:
                     assert not set(v['hand']) & set(w['hand']); n += 1
-    pg[0].click('#menu'); pg[0].click('#quit'); pg[0].click('#go'); pg[1].wait_for_function("document.querySelector('#note').textContent.includes('closed')"); print('host left, friends were told')
+    pg[0].click('#leave'); pg[0].click('#go'); pg[1].wait_for_function("document.querySelector('#note').textContent.includes('closed')"); print('host left, friends were told')
     assert not errs, errs
     print('hands played', hands, '| views compared', n, '| no leaks, no page errors')

@@ -204,7 +204,7 @@ test('double and redouble: right players, right stakes, before the second deal',
 });
 
 test('seventh card: sets trump, stays out of play, comes back when shown', () => {
-  const s = newMatch({ ...ALL_OFF, seventh: true }, seeded(12), 3);
+  const s = newMatch({ ...ALL_OFF, seventh: true }, seeded(1), 3);
   const seventh = s.stock[2];
   act(s, 0, { t: 'bid', n: 16 }, rand);
   for (const p of [1, 2, 3]) act(s, p as Seat, { t: 'pass' }, rand);
@@ -219,6 +219,27 @@ test('seventh card: sets trump, stays out of play, comes back when shown', () =>
     assert.equal(v.aside, null);
     assert.equal(v.trump, null);
     assert.equal(v.asideOut, true);
+  }
+});
+
+test('seventh card: too few of its suit cancels the hand, two more keeps it', () => {
+  for (const [others, kept] of [[0, false], [1, false], [2, true]] as const) {
+    const s = newMatch({ ...ALL_OFF, seventh: true }, seeded(12), 3);
+    // Seat 0 ends up with this many hearts next to a heart as seventh card.
+    const pack = [...s.hands.flat(), ...s.stock];
+    const hearts = pack.filter((x) => suitOf(x) === H);
+    const rest = pack.filter((x) => suitOf(x) !== H);
+    const mine = [...hearts.splice(0, others), ...rest.splice(0, 7 - others)];
+    s.stock = [...mine.slice(4, 6), hearts.pop()!, mine[6]];
+    const left = [...hearts, ...rest];
+    s.hands = [mine.slice(0, 4), left.splice(0, 4), left.splice(0, 4), left.splice(0, 4)];
+    s.stock.push(...left);
+    act(s, 0, { t: 'bid', n: 16 }, rand);
+    for (const p of [1, 2, 3]) act(s, p as Seat, { t: 'pass' }, rand);
+    act(s, 0, { t: 'trump', mode: 'seventh' }, rand);
+    assert.equal(s.phase, kept ? 'play' : 'bid');
+    assert.deepEqual([s.handNo, s.dealer, s.bidder, s.aside === null, s.scores], kept ? [1, 3, 0, false, [0, 0]] : [1, 0, null, true, [0, 0]]);
+    assert.ok(s.hands.every((h) => h.length === (kept ? (h === s.hands[0] ? 7 : 8) : 4)));
   }
 });
 

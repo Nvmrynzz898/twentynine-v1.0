@@ -31,6 +31,9 @@ New here? Start with the course in `course/README.md`. It works through the open
 - Bidding is one against one, and the later player may match.
 - A pair counts by itself. A full hand scores 1 extra. Anyone can skip a decided hand.
 - Centre screen with confetti, both teams' points on top, Last hand button, cards slide in.
+- A seventh card needs two more of its suit in the bidder's other seven cards. If not, the hand is cancelled and the next player deals (`backsSeventh` in `engine/state.ts`).
+- Everything moves 25% slower. A player who is connected is never hurried; one who dropped still gets 12 seconds.
+- No Menu or How to play. Online, a Friends button shows when someone at the table can be added.
 - Bots are easier: 85% of matches won against the simple bot, down from 97% (`slip` in `bots/hard.ts`).
 
 ## Known limits

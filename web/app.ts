@@ -61,7 +61,6 @@ function screen(which: 'home' | 'lobby' | 'table'): void {
   $('home').hidden = which !== 'home';
   $('lobby').hidden = which !== 'lobby';
   for (const id of ['top', 'mid', 'me']) $(id).hidden = which !== 'table';
-  $('quit').hidden = which !== 'table';
   $('back').hidden = which !== 'lobby';
   if (which !== 'table') $<HTMLDialogElement>('sure').close();
 }
@@ -71,7 +70,7 @@ function toast(text: string): void {
   t.textContent = text;
   t.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => t.classList.remove('on'), 2400);
+  toastTimer = window.setTimeout(() => t.classList.remove('on'), 3200);
 }
 
 const who = (v: View, seat: number): string => (seat === v.seat ? 'You' : players[seat]?.name ?? 'Player');
@@ -133,6 +132,7 @@ function draw(v: View, trickOverride?: View['lastTrick']): void {
   $('last').hidden = !v.lastTrick || !!trickOverride;
   $('last').setAttribute('aria-pressed', String(!!last));
   $('skip').hidden = !v.canSkip || !!trickOverride;
+  $('mates').hidden = !mates().length;
 }
 /** Look back at the last hand for three seconds, or stop looking. */
 function look(on: boolean): void {
@@ -232,7 +232,7 @@ function show(v: View): Promise<void> {
     if (old && old.handNo === v.handNo && n > old.tricks[0] + old.tricks[1]) {
       busy = true;
       draw({ ...v, phase: 'play' }, v.lastTrick);
-      await wait(1150);
+      await wait(1530);
       busy = false;
       if (g !== game) return;
     }
@@ -283,7 +283,7 @@ function solo(saved: State | null): void {
       const bot = actors(s).find((i) => i !== 0);
       if (bot === undefined) break;
       const at = moves;
-      const [a] = await Promise.all([think(viewFor(s, bot)), wait(s.phase === 'single' ? 60 : 620)]);
+      const [a] = await Promise.all([think(viewFor(s, bot)), wait(s.phase === 'single' ? 60 : 830)]);
       if (!alive) break;
       if (at !== moves) continue; // I skipped while it was thinking
       s = act(s, bot, a, secureRandom);
@@ -474,9 +474,11 @@ function drawLive(): void {
     ${k.tables.length ? '' : `<p>${k.friends.length ? 'No live tables right now.' : 'Add friends when you share a table. Their live tables then show here.'}</p>`}
     ${k.friends.length ? `<details${open ? ' open' : ''}><summary>Friends</summary><div class="live">${k.friends.map((f) => row(f.name, f.on ? 'Online' : '', bondTool('drop', f.name, 'Remove'))).join('')}</div></details>` : ''}`;
 }
-/** Others at my table, in the menu during play. */
+/** Others at my table who can be, or are, my friends. */
+const mates = (): string[] => (room ? room.players.filter((p, i) => !p.bot && i !== room!.you && pals.bond(p.name)).map((p) => p.name) : []);
 function drawFolk(): void {
-  const names = room ? room.players.filter((p, i) => !p.bot && i !== room!.you && pals.bond(p.name)).map((p) => p.name) : [];
+  const names = mates();
+  $('mates').hidden = !names.length;
   $('folk').innerHTML = names.length ? `<h3>At this table</h3><div class="live">${names.map((n) => row(n, '', bondButton(n))).join('')}</div>` : '';
 }
 function bondTap(b: HTMLElement): boolean {
@@ -530,7 +532,7 @@ function readRules(): Rules {
   $('solo').onclick = () => solo(null);
   $('resume').onclick = () => solo(store.get<State>('29-solo'));
   const help = $<HTMLDialogElement>('help');
-  $('how').onclick = $('menu').onclick = () => { drawFolk(); help.showModal(); };
+  $('mates').onclick = () => { drawFolk(); help.showModal(); };
   $('closeHelp').onclick = () => help.close();
   const sure = $<HTMLDialogElement>('sure');
   /** Leaving a match asks first. A finished one has nothing to lose. */
@@ -541,7 +543,7 @@ function readRules(): Rules {
       : room.host ? 'You are the host, so this ends the game for everyone.' : 'A bot takes your seat. The link lets you back in if a seat is free.';
     sure.showModal();
   };
-  $('quit').onclick = $('leave').onclick = leave;
+  $('leave').onclick = leave;
   $('back').onclick = home;
   $('stay').onclick = () => sure.close();
   $('go').onclick = () => { sure.close(); home(); };

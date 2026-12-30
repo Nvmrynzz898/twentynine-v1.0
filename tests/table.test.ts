@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { AVATAR_COUNT, BOTS, Link, Saved, Table } from '../engine/table';
@@ -212,4 +212,24 @@ test('safe() lets real messages through and drops odd ones', async () => {
       for (const m of [pick, room]) assert.ok(!safe({ ...m, players: m.players.map((p: any) => ({ ...p, avatar })) }));
     }
   });
+});
+
+test('a player who is here may think for as long as they like; one who dropped gets 12 seconds', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  try {
+    open(({ r, t, host, join }) => {
+      const ana = join('Ana', 1);
+      host.say({ t: 'start' });
+      r.game!.turn = 1;
+      const moves = (): number => r.game!.bids.filter((x) => x !== null).length + r.game!.passed.filter(Boolean).length;
+      t.message(ana, { t: 'name', name: 'Ana' }); // makes the table plan again
+      mock.timers.tick(600_000);
+      assert.equal(moves(), 0);
+      t.closed(ana);
+      mock.timers.tick(11_000);
+      assert.equal(moves(), 0);
+      mock.timers.tick(1_500);
+      assert.equal(moves(), 1);
+    });
+  } finally { mock.timers.reset(); }
 });
