@@ -55,6 +55,10 @@ A tag such as `v1.0.0` publishes a signed APK. It needs the repository secrets `
 
 Run `npm install` once, then `npm run build`. GitHub Pages serves the `docs` folder, so commit it to update the site.
 
+## Learn with it
+
+[`course/`](course/README.md) is a 2-hour course on shipping a product with Claude Code, GitHub and Cloudflare. This game is the example.
+
 ## Tests
 
 - `npm run check`: the rule tests.

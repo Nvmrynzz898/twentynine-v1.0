@@ -2,6 +2,8 @@
 
 As of 29 December 2026. How the code works is in `CLAUDE.md`. How to play, build and deploy is in `README.md`.
 
+New here? Start with the course in `course/README.md`. It works through the open problems below.
+
 ## Links
 - Play: https://nvmrynzz898.github.io/twentynine-v1.0/
 - Android test app, no login needed: https://github.com/Nvmrynzz898/twentynine-v1.0/releases/download/test/twentynine-test.apk
@@ -20,8 +22,8 @@ As of 29 December 2026. How the code works is in `CLAUDE.md`. How to play, build
 3. The server is meant to deploy from `main` too. Not confirmed yet: see problem 2.
 
 ## Open problems, most urgent first
-1. **The Android app does not run on the owner's phone.** Cause unknown. Needed: the phone model, and the exact message or what the screen shows. Nobody has yet confirmed it on any phone.
-2. **Cloudflare preview builds fail** on every branch push. The server itself is fine. The production branch is now `main`; turn off "Builds for non-production branches" in Settings, Build. Then check that the next merge to `main` builds and passes.
+1. **The Android app has not been confirmed on any phone.** Lesson 2 of the course tests it.
+2. **Cloudflare preview builds fail** on every branch push. The server itself is fine. The production branch is meant to be `main` now. Turn off **Enable Preview Builds** in Settings, Build, Branch control. The cause is unproven: previews may be running `wrangler versions upload`, which can't apply storage class changes. The build log will say. Then check that the next merge to `main` builds and passes. Lesson 4 covers this.
 3. **No final code or security review** has been done on the merged work.
 4. **No real match between two countries** has been confirmed.
 
