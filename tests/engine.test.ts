@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NO_TRUMP, Seat, cardOf, seeded, suitOf, teamOf } from '../engine/rules';
-import { Action, State, act, actors, canPair, legalCards, newMatch, viewFor } from '../engine/state';
+import { Action, State, act, actors, legalCards, minBid, newMatch, settled, viewFor } from '../engine/state';
 import { Sim } from '../bots/sim';
 
 const S = 0, H = 1, C = 2, D = 3;
@@ -34,16 +34,45 @@ test('deal: four cards each, then eight', () => {
   assert.equal(new Set(s.hands.flat()).size, 32);
 });
 
-test('bidding: 16 to 28, always higher, all pass deals again', () => {
+test('bidding: the later player may match, the earlier one must raise, the survivor meets the next', () => {
+  const s = newMatch(ALL_OFF, seeded(2)); // seat 1 speaks first
+  const bid = (seat: number, n: number) => act(s, seat as Seat, { t: 'bid', n }, rand);
+  const pass = (seat: number) => act(s, seat as Seat, { t: 'pass' }, rand);
+  bid(1, 16);
+  bid(2, 16);
+  assert.deepEqual([s.bidder, s.turn], [2, 1]);
+  throws(() => bid(1, 16));
+  bid(1, 17);
+  assert.equal(s.turn, 2);
+  bid(2, 17);
+  pass(1);
+  assert.deepEqual([s.bidder, s.turn, minBid(s, 3)], [2, 3, 17]);
+  bid(3, 17);
+  assert.equal(s.turn, 2);
+  pass(2);
+  assert.equal(s.turn, 0);
+  bid(0, 28);
+  assert.equal(s.phase, 'trump'); // nobody can go higher
+  assert.equal(s.bidder, 0);
+});
+
+test('bidding: 28 can still be matched by a later player', () => {
+  const s = newMatch(ALL_OFF, seeded(2));
+  act(s, 1, { t: 'bid', n: 28 }, rand);
+  act(s, 2, { t: 'pass' }, rand);
+  act(s, 3, { t: 'bid', n: 28 }, rand);
+  assert.equal(s.turn, 0);
+  act(s, 0, { t: 'pass' }, rand);
+  assert.deepEqual([s.phase, s.bidder, s.target], ['trump', 3, 28]);
+});
+
+test('bidding: 16 to 28, all pass deals again', () => {
   const s = newMatch(ALL_OFF, seeded(2));
   throws(() => act(s, 1, { t: 'bid', n: 15 }, rand));
   throws(() => act(s, 2, { t: 'bid', n: 16 }, rand));
   act(s, 1, { t: 'bid', n: 18 }, rand);
-  throws(() => act(s, 2, { t: 'bid', n: 18 }, rand));
+  throws(() => act(s, 2, { t: 'bid', n: 17 }, rand));
   throws(() => act(s, 2, { t: 'bid', n: 29 }, rand));
-  act(s, 2, { t: 'bid', n: 28 }, rand);
-  assert.equal(s.phase, 'trump');
-  assert.equal(s.bidder, 2);
   const p = newMatch(ALL_OFF, seeded(3));
   for (const i of [1, 2, 3, 0]) act(p, i as Seat, { t: 'pass' }, rand);
   assert.equal(p.phase, 'bid');
@@ -91,84 +120,59 @@ test('cannot ask while able to follow suit', () => {
   throws(() => act(s, 1, { t: 'ask' }, rand));
 });
 
-// Pair: seat 0 (bidder) holds K and Q of hearts.
+// Pair: seat 0 holds K and Q of hearts, the trump. Seat 1 cannot follow a spade, so it can ask.
 const pairHands = () => [
   [c(H, 'K'), c(H, 'Q'), c(S, '7')],
-  [c(S, 'K'), c(D, '7'), c(D, '8')],
-  [c(S, '8'), c(D, 'K'), c(D, 'Q')],
+  [c(C, 'K'), c(D, '7'), c(D, '8')],
+  [c(S, '8'), c(D, 'A'), c(D, 'Q')],
   [c(S, 'Q'), c(C, '7'), c(C, '8')],
 ];
-
-test('pair: refused until the team has at least 1 point', () => {
-  // The team wins this trick, but it holds no points.
-  const s = table(pairHands(), { shown: true, turn: 2 });
-  play(s, 2, c(D, 'K'));
-  play(s, 3, c(C, '7'));
-  act(s, 0, { t: 'play', card: c(S, '7') }, rand);
-  play(s, 1, c(D, '7'));
-  assert.equal(s.lastTrick!.winner, 2);
-  assert.deepEqual(s.points, [0, 0]);
-  assert.equal(canPair(s, 0), false);
-  throws(() => act(s, 0, { t: 'pair' }, rand));
-});
-
-test('pair: allowed with exactly 1 point, only on your own team', () => {
-  const h = pairHands();
-  h[2][1] = c(D, 'A'); // the ace is worth exactly 1 point
-  const s = table(h, { shown: true, turn: 2 });
-  play(s, 2, c(D, 'A'));
-  play(s, 3, c(C, '7'));
+const reveal = (over: Partial<State> = {}, rules = {}): State => {
+  const s = table(pairHands(), over, rules);
   play(s, 0, c(S, '7'));
-  play(s, 1, c(D, '7'));
-  assert.deepEqual(s.points, [1, 0]);
-  assert.equal(canPair(s, 0), true);
-  throws(() => act(s, 1, { t: 'pair' }, rand));
-  act(s, 0, { t: 'pair' }, rand);
-  assert.equal(s.target, 16);
-  throws(() => act(s, 0, { t: 'pair' }, rand));
-});
+  return act(s, 1, { t: 'ask' }, rand);
+};
 
-test('pair: the other team having points does not help', () => {
-  const s = table(pairHands(), { shown: true, turn: 2, points: [0, 5] });
-  play(s, 2, c(D, 'K'));
-  play(s, 3, c(C, '7'));
-  play(s, 0, c(S, '7'));
-  play(s, 1, c(D, '7'));
-  assert.equal(canPair(s, 0), false);
-});
-
-test('pair: needs a shown trump and a trick just won by the team', () => {
-  const s = table(pairHands(), { shown: false, turn: 2, points: [3, 0] });
-  play(s, 2, c(D, 'K'));
-  play(s, 3, c(C, '7'));
-  play(s, 0, c(S, '7'));
-  play(s, 1, c(D, '7'));
-  assert.equal(canPair(s, 0), false);
-  const t = table(pairHands(), { shown: true, turn: 1, points: [3, 0] });
-  play(t, 1, c(S, 'K'));
-  play(t, 2, c(S, '8'));
-  play(t, 3, c(S, 'Q'));
-  play(t, 0, c(S, '7'));
-  assert.equal(t.lastTrick!.winner, 1);
-  assert.equal(canPair(t, 0), false);
-});
-
-test('pair: raises the target for defenders, within 16 to 28', () => {
+test('pair: counts by itself when trump is shown, up for defenders, down for bidders, within 16 to 28', () => {
   for (const [bidder, bid, want] of [[1, 20, 24], [1, 27, 28], [0, 20, 16], [0, 18, 16], [2, 25, 21]]) {
-    const s = table(pairHands(), { shown: true, bidder: bidder as Seat, bid, target: bid, points: [2, 0], pairOpen: [true, false, true, false] });
-    act(s, 0, { t: 'pair' }, rand);
+    const s = reveal({ bidder: bidder as Seat, bid, target: bid, points: [1, 0] });
+    assert.equal(s.pair, 0);
     assert.equal(s.target, want);
+    assert.equal(viewFor(s, 3).known.length, 2);
   }
 });
 
-test('pair: gone once the king or queen is played, and off without the rule', () => {
-  const open = { shown: true, points: [2, 0] as [number, number], pairOpen: [true, false, true, false] };
-  const s = table(pairHands(), open);
-  assert.equal(canPair(s, 0), true);
+test('pair: waits for the first point of its own team', () => {
+  const s = reveal({ points: [0, 5] });
+  assert.equal(s.pair, null);
+  assert.equal(s.target, 20);
+  play(s, 1, c(D, '7'));
+  play(s, 2, c(S, '8'));
+  play(s, 3, c(S, 'Q'));
+  assert.equal(s.pair, null); // the other team won a trick
+  play(s, 3, c(C, '7'));
+  s.turn = 2; // let the partner win a trick worth one point
+  s.trick = [];
+  play(s, 2, c(D, 'A'));
+  play(s, 3, c(C, '8'));
+  s.hands[0].push(c(S, 'K'));
+  play(s, 0, c(S, 'K'));
+  play(s, 1, c(D, '8'));
+  assert.deepEqual(s.points, [1, 5]);
+  assert.equal(s.pair, 0);
+  assert.equal(s.target, 16);
+});
+
+test('pair: gone once the king or queen is played, and off without the rule or a trump', () => {
+  const s = table(pairHands(), { shown: true, turn: 2 });
+  play(s, 2, c(D, 'A'));
+  play(s, 3, c(C, '7'));
   play(s, 0, c(H, 'K'));
-  assert.equal(canPair(s, 0), false);
-  assert.equal(canPair(table(pairHands(), open, { pair: false }), 0), false);
-  assert.equal(canPair(table(pairHands(), { ...open, trump: NO_TRUMP, mode: 'joker' }), 0), false);
+  play(s, 1, c(D, '7'));
+  assert.deepEqual(s.points, [1, 0]);
+  assert.equal(s.pair, null);
+  assert.equal(reveal({ points: [3, 0] }, { pair: false }).pair, null);
+  assert.equal(reveal({ points: [3, 0], trump: NO_TRUMP, mode: 'joker' }).pair, null);
 });
 
 function toDouble(rules = {}): State {
@@ -303,6 +307,32 @@ test('scoring: only the bidding team scores; match ends at +6 or -6', () => {
   assert.equal(end([-5, 0], [10, 15], 1).winner, 1);
 });
 
+test('full hand: all eight tricks add one to the stake', () => {
+  for (const [stake, want] of [[1, 2], [2, 3], [4, 5]] as const) {
+    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [25, 0], stake, tricks: [7, 0] });
+    for (const [p, r] of [[0, 'J'], [1, '7'], [2, '8'], [3, 'Q']] as const) play(s, p, c(S, r));
+    assert.deepEqual(s.scores, [want, 0]);
+    assert.equal(s.result!.full, true);
+  }
+});
+
+test('skip: only once the hand is decided, by anyone, and never from a hidden fact', () => {
+  const at = (points: [number, number], tricks: [number, number], over: Partial<State> = {}) => table(pairHands(), { points, tricks, shown: true, pair: 1, ...over });
+  assert.equal(settled(at([12, 8], [3, 2])), null);
+  assert.equal(settled(at([20, 2], [3, 2])), true);
+  assert.equal(settled(at([20, 0], [5, 0])), null); // a full hand is still on
+  assert.equal(settled(at([10, 9], [3, 2])), false);
+  // While trump is hidden, a pair could still move the target by 4 either way.
+  const hidden = { shown: false, pair: null };
+  assert.equal(settled(at([20, 2], [3, 2], hidden)), null);
+  assert.equal(settled(at([24, 2], [3, 2], hidden)), true);
+  assert.equal(settled(at([10, 9], [3, 2], hidden)), null);
+  assert.equal(settled(at([5, 13], [3, 2], hidden)), false);
+  throws(() => act(at([12, 8], [3, 2]), 2, { t: 'skip' }, rand));
+  const s = act(at([20, 2], [3, 2]), 3, { t: 'skip' }, rand);
+  assert.deepEqual([s.phase, s.scores], ['handEnd', [1, 0]]);
+});
+
 test('last-trick point is only counted when the rule is on', () => {
   for (const [lastTrick, want] of [[false, 28], [true, 29]] as const) {
     const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [20, 5], tricks: [4, 3] }, { lastTrick });
@@ -349,11 +379,10 @@ export function randomMove(s: State, r: () => number): Action {
     return { t: 'next' };
   }
   const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
-  for (const seat of [0, 1, 2, 3] as Seat[]) if (canPair(s, seat) && r() < 0.7) act(s, seat, { t: 'pair' }, r);
   const seat = pick(actors(s));
   let a: Action;
   switch (s.phase) {
-    case 'bid': a = r() < 0.4 && s.bid < 28 ? { t: 'bid', n: Math.max(16, s.bid + 1) } : { t: 'pass' }; break;
+    case 'bid': a = r() < 0.4 && minBid(s, seat) <= 28 ? { t: 'bid', n: minBid(s, seat) } : { t: 'pass' }; break;
     case 'trump': a = pick<Action>([{ t: 'trump', mode: 'suit', suit: pick([0, 1, 2, 3]) as 0 }, { t: 'trump', mode: 'joker' }, { t: 'trump', mode: 'seventh' }]); break;
     case 'double': case 'redouble': a = r() < 0.3 ? { t: 'double' } : { t: 'pass' }; break;
     case 'single': a = r() < 0.04 ? { t: 'single' } : { t: 'pass' }; break;
@@ -370,14 +399,29 @@ test('3000 random matches: totals add up and nothing gets stuck', () => {
   for (let g = 0; g < 3000; g++) {
     const s = newMatch({ lastTrick: g % 2 === 0 }, r, (g % 4) as Seat);
     let steps = 0;
+    let sure: boolean | null = null;
+    let skips = 0;
     while (s.phase !== 'matchEnd') {
       const before = s.phase;
+      const call = settled(s);
+      if (sure !== null) assert.equal(call, sure, 'a settled hand changed');
+      if (call !== null && sure === null) {
+        // Skipping now must score exactly as playing on does.
+        sure = call;
+        skips = act(structuredClone(s), 0, { t: 'skip' }, r).result!.value;
+      }
       randomMove(s, r);
       if (s.pair !== null) seen.add('pair');
       if (s.single !== null) seen.add('single');
       if (s.mode) seen.add(s.mode + s.stake);
       if (before === 'play' && (s.phase === 'handEnd' || (s.phase as string) === 'matchEnd')) {
         hands++;
+        if (sure !== null) {
+          seen.add(`settled ${sure}`);
+          assert.deepEqual([s.result!.won, s.result!.value], [sure, skips]);
+          sure = null;
+        }
+        if (s.result!.full) seen.add('full');
         if (s.single === null) {
           assert.equal(s.points[0] + s.points[1], s.rules.lastTrick ? 29 : 28);
           assert.equal(s.result!.won, s.points[teamOf(s.bidder!)] >= s.target);
@@ -389,7 +433,7 @@ test('3000 random matches: totals add up and nothing gets stuck', () => {
     assert.ok(Math.max(...s.scores.map(Math.abs)) >= 6);
   }
   assert.ok(hands > 9000);
-  for (const k of ['pair', 'single', 'suit1', 'suit2', 'suit4', 'joker1', 'seventh1', 'seventh4']) assert.ok(seen.has(k), k);
+  for (const k of ['pair', 'single', 'suit1', 'suit2', 'suit4', 'joker1', 'seventh1', 'seventh4', 'settled true', 'settled false', 'full']) assert.ok(seen.has(k), k);
 });
 
 test('the fast simulator matches the engine move for move', () => {
@@ -423,7 +467,6 @@ test('the fast simulator matches the engine move for move', () => {
       const card = legal[Math.floor(r() * legal.length)];
       act(s, seat, { t: 'play', card }, r);
       sim.play(card);
-      for (const p of [0, 1, 2, 3] as Seat[]) if (s.phase === 'play' && !s.trick.length && canPair(s, p)) act(s, p, { t: 'pair' }, r);
       assert.deepEqual([sim.p0, sim.p1], s.points);
       assert.equal(sim.target, s.target);
       assert.equal(sim.over, s.phase !== 'play');

@@ -1,11 +1,20 @@
-"""Plays the solo page in a real browser at phone and desktop size. Usage: python3 tests/solo.py"""
-import sys, time, pathlib
+"""Plays the solo page in a real browser at phone and desktop size. Usage: python3 tests/solo.py [phone|desktop]"""
+import json, subprocess, sys, time, pathlib
 from playwright.sync_api import sync_playwright
 page_file = pathlib.Path(__file__).parent.parent / 'dist/solo.html'
 shots = pathlib.Path('/tmp/shots'); shots.mkdir(exist_ok=True)
+# A saved match where the bidders (seats 0 and 2) have already won the hand and a bot is to play.
+GAME = json.loads(subprocess.check_output(['node', '--import', 'tsx', '--input-type=module', '-e', '''
+import { act, newMatch } from './engine/state.ts';
+const s = newMatch({ double: false, single: false }, Math.random, 3);
+act(s, 0, { t: 'bid', n: 16 }, Math.random);
+for (const p of [1, 2, 3]) act(s, p, { t: 'pass' }, Math.random);
+act(s, 0, { t: 'trump', mode: 'suit', suit: 0 }, Math.random);
+console.log(JSON.stringify(Object.assign(s, { points: [22, 1], tricks: [3, 1], turn: 1 })));'''], cwd=page_file.parent.parent))
 with sync_playwright() as p:
     b = p.chromium.launch()
     for name, w, h in [('phone', 375, 667), ('desktop', 1000, 760)]:
+        if sys.argv[1:] and name not in sys.argv[1:]: continue
         pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1.5)
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -19,6 +28,7 @@ with sync_playwright() as p:
               cards:[...document.querySelectorAll('#hand button:not([aria-disabled])')].map(b=>b.dataset.card),
               wide:document.documentElement.scrollWidth>innerWidth, clip:document.querySelector('#felt').scrollHeight>document.querySelector('#felt').clientHeight+1})""")
             assert not s['wide'] and not s['clip'], ('layout overflow', name, s)
+            if pg.is_visible('#skip'): pg.click('#skip'); continue
             acts = s['acts']
             def snap(k):
                 if k not in seen: seen.add(k); pg.screenshot(path=shots / f'{name}-{k}.png')
@@ -32,4 +42,11 @@ with sync_playwright() as p:
                 if s['pile'] >= 2: snap('play')
                 pg.click(f"#hand [data-card='{s['cards'][0]}']", position={'x': 8, 'y': 40})
         pg.reload(); assert pg.is_visible('#resume'), 'resume missing'
+        # Skip while a bot is thinking: the hand must end and the game must go on.
+        us = GAME['bidder'] % 2; game = GAME
+        pg.add_init_script(f"if(!sessionStorage.done){{sessionStorage.done=1;localStorage['29-solo']={json.dumps(json.dumps(game))}}}")
+        pg.reload(); pg.click('#resume'); pg.wait_for_selector('#skip', state='visible'); pg.screenshot(path=shots / f'{name}-skip.png'); pg.click('#skip')
+        pg.wait_for_selector('#board.on'); pg.wait_for_timeout(450); pg.screenshot(path=shots / f'{name}-set.png')
+        pg.wait_for_selector('.end'); pg.wait_for_timeout(900); pg.click('#panel button'); pg.wait_for_selector('.end', state='detached')
+        assert pg.evaluate("JSON.parse(localStorage['29-solo']).scores")[us] == 1
         print(name, 'hands', hands, 'seen', sorted(seen), 'errors', errs); assert not errs and hands == 2
