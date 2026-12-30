@@ -26,7 +26,7 @@ export const AVATAR_COUNT = 8;
 export const BOTS: Bot[] = ['Asha', 'Bimal', 'Chitra', 'Dev'].map((name, avatar) => ({ name, avatar }));
 const BOT_DELAY = 700;
 const TRICK_DELAY = 1900; // leaves time to look at a finished trick
-const NEWS_DELAY = 1500; // for each moment on the centre screen, see `moments` in web/app.ts
+const NEWS_DELAY = 1500; // for each moment on the centre screen, see `moments` in web/screen.ts
 const AWAY_DELAY = 12_000; // a player who dropped gets this long to come back
 const IDLE_DELAY = 90_000; // a player who is here but not playing
 export const SILENT = 12_000; // no word from a browser for this long means it is gone
