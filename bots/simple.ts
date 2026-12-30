@@ -1,14 +1,14 @@
-// A plain rule-of-thumb player. Only used as a yardstick for the hard bot in tests/arena.ts.
+// A plain rule-of-thumb player: the hard bot's occasional slips, and a yardstick in tests/arena.ts.
 import { NO_TRUMP, Suit, pointsOf, strengthOf, suitOf, teamOf, trickWinner } from '../engine/rules';
 import { Action, View, minBid } from '../engine/state';
 
 export function simpleMove(v: View): Action {
-  if (v.canPair) return { t: 'pair' };
   if (v.phase === 'bid') {
     const longest = Math.max(...[0, 1, 2, 3].map((s) => v.hand.filter((c) => suitOf(c) === s).length));
     const pts = v.hand.reduce((n, c) => n + pointsOf(c), 0);
     const limit = 12 + pts + (longest - 1) * 1.5;
-    return minBid(v) <= Math.min(28, limit) ? { t: 'bid', n: minBid(v) } : { t: 'pass' };
+    const need = minBid(v, v.seat);
+    return need <= Math.min(28, limit) ? { t: 'bid', n: need } : { t: 'pass' };
   }
   if (v.phase === 'trump') {
     let best = 0;

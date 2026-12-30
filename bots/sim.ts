@@ -27,7 +27,6 @@ export class Sim {
   p0 = 0;
   p1 = 0;
   done = 0; // finished tricks
-  open = 0; // bit per seat: may declare a pair
   pair = -1;
   pairRule = true;
   lastRule = false;
@@ -45,7 +44,7 @@ export class Sim {
     this.h.set(o.h);
     this.turn = o.turn; this.trump = o.trump; this.shown = o.shown; this.aside = o.aside;
     this.bidder = o.bidder; this.target = o.target; this.single = o.single; this.must = o.must;
-    this.p0 = o.p0; this.p1 = o.p1; this.done = o.done; this.open = o.open; this.pair = o.pair;
+    this.p0 = o.p0; this.p1 = o.p1; this.done = o.done; this.pair = o.pair;
     this.pairRule = o.pairRule; this.lastRule = o.lastRule; this.over = o.over; this.broke = o.broke;
     this.n = o.n; this.led = o.led; this.best = o.best; this.bestTrump = o.bestTrump;
     this.winner = o.winner; this.tp = o.tp;
@@ -76,6 +75,7 @@ export class Sim {
       this.h[this.bidder] |= 1 << this.aside;
       this.aside = -1;
     }
+    this.autoPair();
   }
 
   /** Bring up the seventh card if it is all the bidder has left. */
@@ -101,7 +101,6 @@ export class Sim {
     }
     this.tp += pts(c);
     this.must = false;
-    this.open &= ~(1 << seat);
     this.n++;
     if (this.n < (this.single < 0 ? 4 : 3)) {
       this.turn = (seat + 1) & 3;
@@ -121,20 +120,19 @@ export class Sim {
       else if (this.done === 8) this.over = true;
       return;
     }
-    this.open = this.shown ? (w & 1 ? 0b1010 : 0b0101) : 0;
     if (this.done === 8) this.over = true;
     else {
-      this.settle();
       this.autoPair();
+      this.settle();
     }
   }
 
-  /** Declaring always helps, so simulated players do it as soon as they can. */
+  /** The pair counts by itself once trump is shown and its team has a point. */
   autoPair(): void {
-    if (!this.open || this.pair >= 0 || !this.pairRule || !this.shown || this.trump > 3) return;
+    if (this.pair >= 0 || this.single >= 0 || !this.pairRule || !this.shown || this.trump > 3) return;
     const kq = (1 << (this.trump * 8 + K)) | (1 << (this.trump * 8 + Q));
     for (let s = 0; s < 4; s++) {
-      if (this.open & (1 << s) && (this.h[s] & kq) === kq && (s & 1 ? this.p1 : this.p0) > 0) {
+      if ((this.h[s] & kq) === kq && (s & 1 ? this.p1 : this.p0) > 0) {
         this.pair = s;
         this.target = (s ^ this.bidder) & 1 ? Math.min(28, this.target + 4) : Math.max(16, this.target - 4);
         return;
