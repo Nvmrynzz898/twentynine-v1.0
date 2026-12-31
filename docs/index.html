@@ -5,6 +5,7 @@
 <title>Twenty-nine card game</title>
 <meta name="claude:search" content="A playable 29 (Twenty-Nine) card game, the South Asian trick-taking game with bidding and a hidden trump. You play with a partner against two opponents, with bots in the other seats. It has pair, double, redouble, seventh card, joker trump and single hand rules. It looks like a green felt card table with a wooden rail.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Twenty-nine">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@600;800&family=Hind:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--felt:#0e4d38;--deep:#083325;--rail:#4a2815;--rail2:#2c160a;--ink:#f6f1df;--soft:#b9d3c4;--brass:#f0bf4c;--card:#fffdf5;--red:#c3202f;--black:#17201c;--felt1:#187454;--back:#a52a3a;--back2:#8d1c2c}
@@ -30,15 +31,18 @@ button.go:hover{background:#ffd573}
 #felt{height:100%;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,var(--felt1),var(--felt) 45%,var(--deep));box-shadow:inset 0 0 0 2px #0005,inset 0 6px 24px #0007}
 
 /* Cards */
-.c{--w:clamp(62px,13vmin,100px);width:var(--w);aspect-ratio:5/7;flex:none;position:relative;padding:0;min-height:0;border-radius:calc(var(--w)*.1);background:var(--card);color:var(--black);box-shadow:0 1px 0 #0003,0 3px 8px #0006;display:block;text-align:left}
+.c{--w:clamp(62px,13vmin,100px);width:var(--w);aspect-ratio:5/7;flex:none;position:relative;padding:0;min-height:0;border-radius:calc(var(--w)*.1);--edge:0 1px 0 #e3d8bd,0 2px 0 #c4b691,0 3px 0 #94865f;--paper:linear-gradient(150deg,#fff,var(--card) 45%,#ebdfc4);background:var(--paper);color:var(--black);box-shadow:inset 0 0 0 1px #fff,var(--edge),0 9px 14px #0007;display:block;text-align:left}
+/* A band of light across the glossy surface */
+.c::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,#fff0 30%,#ffffffa6 44%,#fff0 56%)}
 .c.red{color:var(--red)}
 .c .r{position:absolute;left:8%;top:5%;font-size:calc(var(--w)*.36);letter-spacing:-.04em}
 .c .s{position:absolute;left:9%;top:33%;width:22%}
 .c .m{position:absolute;right:9%;bottom:15%;width:52%}
-.c .f{position:absolute;right:9%;bottom:13%;width:52%;aspect-ratio:3/4;border-radius:50% 50% 8% 8%;background:currentColor;display:grid;place-items:center}
-.c .f b{font:800 calc(var(--w)*.4)/1 Rokkitt,Georgia,serif;color:var(--card)}
+.c .f{position:absolute;right:9%;bottom:13%;width:52%;aspect-ratio:3/4;border-radius:50% 50% 8% 8%;background:radial-gradient(circle at 32% 22%,#ffffff73,#fff0 50%),linear-gradient(#0000 55%,#0005) currentColor;box-shadow:0 0 0 1.5px var(--card),0 0 0 3px #d9a02a,0 4px 5px #0005;display:grid;place-items:center}
+.c .f b{font:800 calc(var(--w)*.4)/1 Rokkitt,Georgia,serif;color:var(--card);text-shadow:0 2px 1px #0007}
+.c .m svg{filter:drop-shadow(0 2px 1px #0005)}
 .c .d{position:absolute;left:9%;bottom:6%;display:flex;gap:2px}
-.c .d i{width:calc(var(--w)*.085);aspect-ratio:1;border-radius:50%;background:#d9971a}
+.c .d i{width:calc(var(--w)*.085);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#d9971a 60%,#a86c08)}
 .c svg{display:block;width:100%;fill:currentColor}
 .c.back{background:repeating-linear-gradient(45deg,var(--back2) 0 5px,var(--back) 5px 10px);border:4px solid var(--card)}
 
@@ -75,14 +79,15 @@ details[open] summary::after{content:"Done"}
 .seat .say{color:var(--soft);min-height:17px}
 .seat .minis{display:flex;height:22px}
 .seat .minis i{width:15px;height:21px;border-radius:2px;margin-right:-8px;background:var(--back);border:1.5px solid var(--card)}
-#trick{grid-area:t;position:relative}
+#trick{grid-area:t;position:relative;perspective:800px}
+#pile{position:absolute;inset:0;transform:rotateX(18deg);perspective:900px} /* the cards lie on the table, tilted away */
 #trick .c{position:absolute;left:50%;top:50%;margin:calc(var(--w)*-.7) 0 0 calc(var(--w)*-.5)}
 #trick .p0{transform:translate(0,52%)}#trick .p1{transform:translate(86%,0) rotate(5deg)}#trick .p2{transform:translate(0,-52%)}#trick .p3{transform:translate(-86%,0) rotate(-5deg)}
 #trick .p0{--from:0 26vh}#trick .p1{--from:min(34vw,360px) 0}#trick .p2{--from:0 -22vh}#trick .p3{--from:max(-34vw,-360px) 0}
 #trick .new{animation:drop .37s cubic-bezier(.2,.7,.3,1)}
 #trick .old .c{filter:brightness(.8)}
-#trick .win{box-shadow:0 0 0 4px var(--brass),0 4px 12px #0008;z-index:2}
-@keyframes drop{from{opacity:.2;translate:var(--from);scale:.75}}
+#trick .win{box-shadow:0 0 0 4px var(--brass),0 4px 0 4px #9a7118,0 0 22px #f0bf4c99,0 10px 16px #0008;z-index:2}
+@keyframes drop{from{opacity:.2;translate:var(--from);scale:1.25;rotate:y 75deg}}
 /* The won trick waits, then slides to its winner. translate leaves the .p0 to .p3 transforms alone. */
 #pile.sweep0{--to:0 34vh}#pile.sweep1{--to:min(38vw,420px) 0}#pile.sweep2{--to:0 -30vh}#pile.sweep3{--to:max(-38vw,-420px) 0}
 #pile:is(.sweep0,.sweep1,.sweep2,.sweep3) .c{animation:drop 0s,sweep .47s 1s ease-in forwards}
@@ -111,16 +116,16 @@ details[open] summary::after{content:"Done"}
 #panel .st{background:var(--card);color:var(--black);padding:6px 14px;display:flex;align-items:center;gap:6px}
 #panel .st.red{color:var(--red)}#panel .st svg{width:22px;height:22px;fill:currentColor}
 #panel output{font:800 34px/1 Rokkitt,Georgia,serif;min-width:52px;text-align:center}
-#hand{display:flex;justify-content:center;padding:14px 0 2px;min-height:calc(clamp(62px,13vmin,100px)*1.4 + 16px)}
+#hand{display:flex;justify-content:center;padding:14px 0 2px;min-height:calc(clamp(62px,13vmin,100px)*1.4 + 16px);perspective:900px}
 #hand .c{flex:0 1 auto;transition:transform .12s}
 #hand .slot{flex:0 1 calc(clamp(62px,13vmin,100px) + 6px);display:block}
 #hand .slot:last-child{flex-shrink:0}
-#hand button.c:hover,#hand button.c:focus-visible{transform:translateY(-12px);background:var(--card)}
+#hand button.c:hover,#hand button.c:focus-visible{transform:translateY(-14px) rotateX(10deg) scale(1.04);background:var(--paper)}
 #hand .off{filter:brightness(.62)}
 #hand .aside{margin-left:14px}
 #hand.deal .slot{animation:deal .37s ease-out backwards}
 #hand.deal .slot:nth-child(2){animation-delay:53ms}#hand.deal .slot:nth-child(3){animation-delay:107ms}#hand.deal .slot:nth-child(4){animation-delay:160ms}#hand.deal .slot:nth-child(5){animation-delay:213ms}#hand.deal .slot:nth-child(6){animation-delay:266ms}#hand.deal .slot:nth-child(7){animation-delay:320ms}#hand.deal .slot:nth-child(8){animation-delay:373ms}
-@keyframes deal{from{opacity:0;translate:0 -30vh;rotate:-12deg}}
+@keyframes deal{from{opacity:0;translate:0 -30vh;rotate:y 85deg}}
 .lobby{flex:1;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px 18px;text-align:center}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
 .seats button,.seats div{min-height:64px;border-radius:12px;background:#0004;display:grid;align-content:center;justify-items:center;padding:8px;font-weight:600}

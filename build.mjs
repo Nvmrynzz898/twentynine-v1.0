@@ -1,7 +1,7 @@
 // Makes one self-contained page per version: docs/index.html (the live site) and dist/solo.html.
 // Tests set BROKER to a local PeerJS server and OUT to another folder.
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 // The deployed server/. Empty: no friends list, and no way round networks that block direct play.
 // Tests (BROKER is set) never use the real one.
@@ -23,4 +23,5 @@ for (const [online, file] of [[false, 'dist/solo.html'], [true, `${out}/index.ht
   writeFileSync(file, html);
   console.log(`${file}: ${(html.length / 1024).toFixed(0)} KB`);
 }
+copyFileSync('web/icon.png', `${out}/icon.png`);
 writeFileSync(`${out}/.nojekyll`, '');
