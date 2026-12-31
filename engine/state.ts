@@ -183,11 +183,11 @@ export function settled(s: State): boolean | null {
   const got = s.points[us];
   const theirs = s.points[us ? 0 : 1];
   const left = (s.rules.lastTrick ? 29 : 28) - got - theirs;
-  // Can a pair still move the target? Once trump is shown, a team with points would have declared it.
+  // Can a pair still move the target? A team with points would have declared it.
   const gone = (r: number): boolean => s.history.some((p) => p.card === cardOf(s.trump!, r));
-  const alive = s.rules.pair && s.pair === null && !(s.shown && (s.trump === NO_TRUMP || gone(K) || gone(Q)));
-  const low = alive && (!s.shown || !got) ? pairTarget(s.target, true) : s.target;
-  const high = alive && (!s.shown || !theirs) ? pairTarget(s.target, false) : s.target;
+  const alive = s.rules.pair && s.pair === null && s.trump !== NO_TRUMP && !gone(K) && !gone(Q);
+  const low = alive && !got ? pairTarget(s.target, true) : s.target;
+  const high = alive && !theirs ? pairTarget(s.target, false) : s.target;
   if (got + left < low) return false;
   // Until the defenders take a trick, a full hand is still on.
   return got >= high && s.tricks[us ? 0 : 1] > 0 ? true : null;
