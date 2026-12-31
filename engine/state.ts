@@ -177,7 +177,8 @@ export function canAsk(s: State, seat: Seat): boolean {
  * It uses only what the whole table knows, so offering a skip never gives away a hidden trump or pair.
  */
 export function settled(s: State): boolean | null {
-  if (s.phase !== 'play' || s.single !== null) return null;
+  // A hand whose trump is never opened is cancelled, so nothing is sure before that.
+  if (s.phase !== 'play' || s.single !== null || !s.shown) return null;
   const us = teamOf(s.bidder!);
   const got = s.points[us];
   const theirs = s.points[us ? 0 : 1];
@@ -231,7 +232,7 @@ export function act(s: State, seat: Seat, a: Action, rand: () => number): State 
     case 'single':
       return singleStep(s, seat, a);
     case 'play':
-      return playStep(s, seat, a);
+      return playStep(s, seat, a, rand);
   }
   return no('Nothing to do now.');
 }
@@ -372,7 +373,7 @@ function autoShow(s: State): void {
   if (s.phase === 'play' && s.aside !== null && s.turn === s.bidder && !s.hands[s.turn].length) show(s);
 }
 
-function playStep(s: State, seat: Seat, a: Action): State {
+function playStep(s: State, seat: Seat, a: Action, rand: () => number): State {
   if (a.t === 'ask') {
     if (!canAsk(s, seat)) no('You can only ask when you cannot follow suit.');
     s.voids[seat][suitOf(s.trick[0].card)] = true;
@@ -398,10 +399,10 @@ function playStep(s: State, seat: Seat, a: Action): State {
     autoShow(s);
     return s;
   }
-  return endTrick(s);
+  return endTrick(s, rand);
 }
 
-function endTrick(s: State): State {
+function endTrick(s: State, rand: () => number): State {
   const w = trickWinner(s.trick);
   const team = teamOf(w);
   s.tricks[team]++;
@@ -417,6 +418,7 @@ function endTrick(s: State): State {
     if (w !== s.single) return endHand(s, false);
     return last ? endHand(s, true) : s;
   }
+  if (last && !s.shown) return redeal(s, rand); // trump was never opened
   if (last) return endHand(s, s.points[teamOf(s.bidder!)] >= s.target);
   settlePair(s);
   autoShow(s);

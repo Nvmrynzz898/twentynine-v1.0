@@ -245,6 +245,8 @@ export class Thinker {
       if (t.single >= 0) {
         good = (t.broke ? 0 : 1) + t.done * 0.02;
         if (teamOf(t.single) !== team) good = -good;
+      } else if (!t.shown) {
+        good = teamOf(t.bidder) === team ? 0.5 : -0.5; // trump never opened: the hand is cancelled
       } else {
         const margin = t.bidPoints() - t.target;
         good = (margin >= 0 ? 1 : 0) + margin * 0.012;

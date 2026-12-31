@@ -10,7 +10,7 @@ Everything went into one chat: rules, friends, the server, the Android app, and 
 
 ## Your task
 1. Open [claude.ai/code/projects/browse](https://claude.ai/code/projects/browse) and click **New project**.
-2. Name it. Under **Context**, add the `twentynine-v1.0` repository. Leave **Project coordinator** on. Click **Create project**.
+2. Name it. Under **Context**, add the `twentynine-v1.1` repository. Leave **Project coordinator** on. Click **Create project**.
 3. Open the gear, then **Project settings**, **General**, **Project instructions**. Paste the block from [README.md](README.md#project-instructions-to-paste).
 4. In the project conversation, send: `Start one thread for my course. In it, read HANDOVER.md and list the open problems.`
 5. Click that thread to open it. This is your course thread. Type in **its** message box from now on.

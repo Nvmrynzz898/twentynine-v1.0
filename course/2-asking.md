@@ -22,8 +22,8 @@ Claude can't see your screen, your phone or your intent. Think of a creative bri
 ## Your task
 Use an Android phone, yours or a friend's.
 1. Remove any older test version of the game.
-2. On the phone, open the [app download](https://github.com/Nvmrynzz898/twentynine-v1.0/releases/download/test/twentynine-test.apk) and install it.
-3. On your laptop, open the [website](https://nvmrynzz898.github.io/twentynine-v1.0/) and create a table. Send the link to the phone.
+2. On the phone, open the [app download](https://github.com/Nvmrynzz898/twentynine-v1.1/releases/download/test/twentynine-test.apk) and install it.
+3. On your laptop, open the [website](https://nvmrynzz898.github.io/twentynine-v1.1/) and create a table. Send the link to the phone.
 4. Join from the app, start the game, and play one hand.
 5. Type `/bug-report` and describe what happened. If it all worked, report that: a passed test needs the same details.
 

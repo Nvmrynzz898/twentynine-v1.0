@@ -313,7 +313,7 @@ test('single hand: one lost trick ends it at minus 3', () => {
 
 test('scoring: only the bidding team scores; match ends at +6 or -6', () => {
   const end = (scores: [number, number], points: [number, number], stake: 1 | 2 | 4) => {
-    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { scores, points, stake, tricks: [4, 3] });
+    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { scores, points, stake, tricks: [4, 3], shown: true });
     play(s, 0, c(S, 'J'));
     play(s, 1, c(S, '7'));
     play(s, 2, c(S, '8'));
@@ -330,7 +330,7 @@ test('scoring: only the bidding team scores; match ends at +6 or -6', () => {
 
 test('full hand: all eight tricks add one to the stake', () => {
   for (const [stake, want] of [[1, 2], [2, 3], [4, 5]] as const) {
-    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [25, 0], stake, tricks: [7, 0] });
+    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [25, 0], stake, tricks: [7, 0], shown: true });
     for (const [p, r] of [[0, 'J'], [1, '7'], [2, '8'], [3, 'Q']] as const) play(s, p, c(S, r));
     assert.deepEqual(s.scores, [want, 0]);
     assert.equal(s.result!.full, true);
@@ -343,20 +343,41 @@ test('skip: only once the hand is decided, by anyone, and never from a hidden fa
   assert.equal(settled(at([20, 2], [3, 2])), true);
   assert.equal(settled(at([20, 0], [5, 0])), null); // a full hand is still on
   assert.equal(settled(at([10, 9], [3, 2])), false);
-  // While trump is hidden, a pair could still move the target by 4 either way.
+  // While trump is hidden the hand may still be cancelled.
   const hidden = { shown: false, pair: null };
   assert.equal(settled(at([20, 2], [3, 2], hidden)), null);
-  assert.equal(settled(at([24, 2], [3, 2], hidden)), true);
+  assert.equal(settled(at([24, 2], [3, 2], hidden)), null);
   assert.equal(settled(at([10, 9], [3, 2], hidden)), null);
-  assert.equal(settled(at([5, 13], [3, 2], hidden)), false);
+  assert.equal(settled(at([5, 13], [3, 2], hidden)), null);
   throws(() => act(at([12, 8], [3, 2]), 2, { t: 'skip' }, rand));
   const s = act(at([20, 2], [3, 2]), 3, { t: 'skip' }, rand);
   assert.deepEqual([s.phase, s.scores], ['handEnd', [1, 0]]);
 });
 
+test('trump never opened: the hand is cancelled and the next player deals', () => {
+  const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [20, 5], tricks: [4, 3], scores: [2, -1] });
+  const dealer = s.dealer;
+  for (const [p, r] of [[0, 'J'], [1, '7'], [2, '8'], [3, 'Q']] as const) play(s, p, c(S, r));
+  assert.deepEqual([s.phase, s.scores, s.dealer, s.points], ['bid', [2, -1], (dealer + 1) & 3, [0, 0]]);
+});
+
+test('trump opened in the middle of a trump trick: the highest trump still wins', () => {
+  const led = (mine: string, later: string) => {
+    const s = table([[c(H, mine), c(C, '7')], [c(S, '7'), c(S, '8')], [c(H, later), c(C, '8')], [c(H, '7'), c(C, 'Q')]]);
+    play(s, 0, c(H, mine));
+    act(s, 1, { t: 'ask' }, rand);
+    play(s, 1, c(S, '7'));
+    play(s, 2, c(H, later));
+    play(s, 3, c(H, '7'));
+    return s.lastTrick!.winner;
+  };
+  assert.equal(led('J', '8'), 0);
+  assert.equal(led('8', 'J'), 2);
+});
+
 test('last-trick point is only counted when the rule is on', () => {
   for (const [lastTrick, want] of [[false, 28], [true, 29]] as const) {
-    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [20, 5], tricks: [4, 3] }, { lastTrick });
+    const s = table([[c(S, 'J')], [c(S, '7')], [c(S, '8')], [c(S, 'Q')]], { points: [20, 5], tricks: [4, 3], shown: true }, { lastTrick });
     play(s, 0, c(S, 'J'));
     play(s, 1, c(S, '7'));
     play(s, 2, c(S, '8'));
@@ -488,6 +509,10 @@ test('the fast simulator matches the engine move for move', () => {
       const card = legal[Math.floor(r() * legal.length)];
       act(s, seat, { t: 'play', card }, r);
       sim.play(card);
+      if ((s.phase as string) === 'bid') { // cancelled: trump was never opened
+        assert.ok(sim.over && !sim.shown);
+        continue;
+      }
       assert.deepEqual([sim.p0, sim.p1], s.points);
       assert.equal(sim.target, s.target);
       assert.equal(sim.over, s.phase !== 'play');

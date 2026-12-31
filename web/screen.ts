@@ -19,7 +19,7 @@ const ended = (v: View): boolean => v.phase === 'handEnd' || v.phase === 'matchE
 /** What there is to announce about the step from one view to the next. `who` names a seat. */
 export function moments(old: View | null, v: View, who: (seat: number) => string): Moment[] {
   if (!old || old.handNo !== v.handNo) return [];
-  if (v.phase === 'bid') return old.phase === 'bid' ? [] : [{ title: 'Redeal', sub: 'Seventh card needs two more of its suit. Bid again', tone: 'bad' }];
+  if (v.phase === 'bid') return old.phase === 'bid' ? [] : [{ title: 'Redeal', sub: old.phase === 'play' ? 'Trump was never opened. Bid again' : 'Seventh card needs two more of its suit. Bid again', tone: 'bad' }];
   const list: Moment[] = [];
   if (v.single !== null && old.single === null) {
     list.push({ title: 'Single hand', sub: `${who(v.single)} ${v.single === v.seat ? 'play' : 'plays'} alone` });

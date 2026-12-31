@@ -2,7 +2,7 @@
 
 The 29 card game, for phones and computers. Play against bots, or online with friends who join by tapping a link.
 
-**Play:** https://nvmrynzz898.github.io/twentynine-v1.0/
+**Play:** https://nvmrynzz898.github.io/twentynine-v1.1/
 
 ## Play with friends
 
@@ -39,7 +39,7 @@ Optional: Cloudflare's paid-plan relay (TURN) is tried first if the Worker has t
 
 `npm run app` copies the game into `android/`. GitHub builds a test APK for each change: open the **android** run under Actions and download `twentynine-debug`. Test APKs are signed differently each time, so remove the old one before installing the next.
 
-Each merge to `main` also refreshes the public download, which needs no GitHub account: https://github.com/Nvmrynzz898/twentynine-v1.0/releases/download/test/twentynine-test.apk
+Each merge to `main` also refreshes the public download, which needs no GitHub account: https://github.com/Nvmrynzz898/twentynine-v1.1/releases/download/test/twentynine-test.apk
 
 A tag such as `v1.0.0` publishes a signed APK. It needs the repository secrets `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Back up the signing key: without it, nobody can update the app.
 

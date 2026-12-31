@@ -94,7 +94,7 @@ export class Sim {
       this.bestTrump = live;
       this.winner = seat;
       this.tp = 0;
-    } else if (live !== this.bestTrump ? live : suit === this.best >> 3 && c > this.best) {
+    } else if (live !== this.bestTrump && suit !== this.best >> 3 ? live : suit === this.best >> 3 && c > this.best) {
       this.best = c;
       this.bestTrump = live;
       this.winner = seat;
@@ -163,8 +163,7 @@ export class Sim {
     if (follow) {
       if (mate && safe) return this.richest(L);
       const hi = top(L);
-      const trumpSuit = this.shown && this.led === this.trump;
-      const wins = this.bestTrump === trumpSuit && hi > this.best;
+      const wins = this.best >> 3 === this.led && hi > this.best;
       if (wins) {
         if (last) return this.richest(L & ~((2 << this.best) - 1) || 1 << hi);
         if (this.master(hi)) return hi;

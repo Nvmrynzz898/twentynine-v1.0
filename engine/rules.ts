@@ -60,7 +60,8 @@ export function trickWinner(plays: Play[]): Seat {
   let best = plays[0];
   for (let i = 1; i < plays.length; i++) {
     const p = plays[i];
-    if (p.trump !== best.trump) {
+    // Within one suit the higher card wins, even if trump was opened between the two.
+    if (p.trump !== best.trump && suitOf(p.card) !== suitOf(best.card)) {
       if (p.trump) best = p;
     } else if (suitOf(p.card) === suitOf(best.card) && p.card > best.card) {
       best = p;

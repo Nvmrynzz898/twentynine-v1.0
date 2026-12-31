@@ -10,7 +10,7 @@ const s = newMatch({ double: false, single: false }, Math.random, 3);
 act(s, 0, { t: 'bid', n: 16 }, Math.random);
 for (const p of [1, 2, 3]) act(s, p, { t: 'pass' }, Math.random);
 act(s, 0, { t: 'trump', mode: 'suit', suit: 0 }, Math.random);
-console.log(JSON.stringify(Object.assign(s, { points: [22, 1], tricks: [3, 1], turn: 1 })));'''], cwd=page_file.parent.parent))
+console.log(JSON.stringify(Object.assign(s, { points: [22, 1], tricks: [3, 1], turn: 1, shown: true })));'''], cwd=page_file.parent.parent))
 with sync_playwright() as p:
     b = p.chromium.launch()
     for name, w, h in [('phone', 375, 667), ('desktop', 1000, 760)]:

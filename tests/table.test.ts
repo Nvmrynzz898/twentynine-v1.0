@@ -176,7 +176,7 @@ function decided(): Saved {
   act(s, 0, { t: 'bid', n: 16 }, Math.random);
   for (const p of [1, 2, 3] as const) act(s, p, { t: 'pass' }, Math.random);
   act(s, 0, { t: 'trump', mode: 'suit', suit: 0 }, Math.random);
-  r.game = Object.assign(s, { points: [22, 1], tricks: [5, 1] });
+  r.game = Object.assign(s, { points: [22, 1], tricks: [5, 1], shown: true });
   return r;
 }
 

@@ -29,7 +29,7 @@ const store = {
 };
 
 // In the Android app the page is a local copy, so links must name the public one.
-const PAGE = 'https://nvmrynzz898.github.io/twentynine-v1.0/';
+const PAGE = 'https://nvmrynzz898.github.io/twentynine-v1.1/';
 const phone = (window as any).Capacitor;
 const inApp = !!phone?.isNativePlatform?.();
 

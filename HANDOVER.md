@@ -5,9 +5,9 @@ As of 29 December 2026. How the code works is in `CLAUDE.md`. How to play, build
 New here? Start with the course in `course/README.md`. It works through the open problems below.
 
 ## Links
-- Play: https://nvmrynzz898.github.io/twentynine-v1.0/
-- Android test app, no login needed: https://github.com/Nvmrynzz898/twentynine-v1.0/releases/download/test/twentynine-test.apk
-- Code: https://github.com/Nvmrynzz898/twentynine-v1.0
+- Play: https://nvmrynzz898.github.io/twentynine-v1.1/
+- Android test app, no login needed: https://github.com/Nvmrynzz898/twentynine-v1.1/releases/download/test/twentynine-test.apk
+- Code: https://github.com/Nvmrynzz898/twentynine-v1.1
 
 ## What works
 - Solo play against bots, and online tables by link, with seat picking.
@@ -35,6 +35,7 @@ New here? Start with the course in `course/README.md`. It works through the open
 - Everything moves 25% slower. A player who is connected is never hurried; one who dropped still gets 12 seconds.
 - No Menu, How to play or House rules: every match uses `DEFAULT_RULES`. Beside each scorecard is the team's points in this hand; the pips show the set score.
 -  Online, a Friends button shows when someone at the table can be added.
+- If trump is never opened in a hand, the hand is cancelled and the next player deals.
 - Bots are easier: 85% of matches won against the simple bot, down from 97% (`slip` in `bots/hard.ts`).
 
 ## Known limits
