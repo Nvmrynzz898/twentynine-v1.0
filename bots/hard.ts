@@ -1,7 +1,7 @@
 // The hard bot. It gets a View, the same facts a human in that seat has, and nothing more.
 // It imagines many deals that fit those facts, plays each one out, and picks what works most often.
 import { NO_TRUMP, Suit, cardOf, partnerOf, pointsOf, shuffle, strengthOf, suitOf, teamOf } from '../engine/rules';
-import { Action, View, minBid } from '../engine/state';
+import { Action, View, backsSeventh, minBid } from '../engine/state';
 import { ASK, Sim } from './sim';
 import { simpleMove } from './simple';
 
@@ -153,6 +153,8 @@ export class Thinker {
     const seventh = start[2];
     for (let i = 0; i < this.trumps.length; i++) {
       const o = this.trumps[i];
+      // A cancelled hand is a bid not won.
+      if (o.mode === 'seventh' && !backsSeventh([...hand, start[0], start[1], start[3]], seventh)) continue;
       const s = this.fresh(this.sim, seat, o.mode === 'seventh' ? suitOf(seventh) : o.suit, o.mode === 'seventh' ? seventh : -1);
       s.h.set(hands);
       s.h[seat] |= mine;
@@ -196,6 +198,11 @@ export class Thinker {
       at += drew.length;
       if (i === bidder && v.mode === 'seventh') {
         seventh = drew.splice(2, 1)[0];
+        // That hand would be cancelled, so it says nothing about doubling: imagine another.
+        if (!backsSeventh([...has, ...drew], seventh)) {
+          this.rounds--;
+          return;
+        }
         trump = suitOf(seventh);
       }
       hands[i] = maskOf(has) | maskOf(drew);

@@ -12,7 +12,7 @@ New here? Start with the course in `course/README.md`. It works through the open
 ## What works
 - Solo play against bots, and online tables by link, with seat picking.
 - Names, friends, and a list of friends' live tables with a Join button.
-- The host names the bots and picks their pictures. Green and blue themes.
+- The host names the bots and picks their pictures. Green, blue, obsidian black and casino red tables.
 - Back and Leave buttons.
 - If a network blocks a direct connection, encrypted messages go through our Cloudflare server. Tested with two browsers on the live server.
 
@@ -31,6 +31,10 @@ New here? Start with the course in `course/README.md`. It works through the open
 - Bidding is one against one, and the later player may match.
 - A pair counts by itself. A full hand scores 1 extra. Anyone can skip a decided hand.
 - Centre screen with confetti, both teams' points on top, Last hand button, cards slide in.
+- A seventh card needs two more of its suit in the bidder's other seven cards. If not, the hand is cancelled and the next player deals (`backsSeventh` in `engine/state.ts`).
+- Everything moves 25% slower. A player who is connected is never hurried; one who dropped still gets 12 seconds.
+- No Menu, How to play or House rules: every match uses `DEFAULT_RULES`. Beside each scorecard is the team's points in this hand; the pips show the set score.
+-  Online, a Friends button shows when someone at the table can be added.
 - Bots are easier: 85% of matches won against the simple bot, down from 97% (`slip` in `bots/hard.ts`).
 
 ## Known limits
@@ -51,5 +55,5 @@ New here? Start with the course in `course/README.md`. It works through the open
 - Stay free: no card, so no Cloudflare TURN relay. Our own server passes messages instead.
 - Names only. No passwords, emails or recovery codes.
 - Friends are added at a shared table. There is no search and no public lobby.
-- Two themes, simple animations, no sounds.
+- Four table colours, simple animations, no sounds.
 - Pull requests are opened only when the owner asks.
