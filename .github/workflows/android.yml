@@ -66,9 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mv android/app/build/outputs/apk/debug/app-debug.apk twentynine-test.apk
+          notes="For Android. Tap twentynine-test.apk below, then allow the install. Uninstall any older version first, one last time, and pick a new name then. From now on the app updates itself."
           gh release view test --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create test --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Twenty-nine test app" \
-              --notes "For Android. Tap twentynine-test.apk below, then allow the install. This is a test version: uninstall it before installing a newer one, and pick a new name then."
+            gh release create test --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Twenty-nine test app" --notes "$notes"
+          gh release edit test --repo "$GITHUB_REPOSITORY" --notes "$notes"
           gh release upload test twentynine-test.apk --clobber --repo "$GITHUB_REPOSITORY"
 
   release:

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html{background:#08080a}</style>
+<script type="module">
+// The Android app opens this small page first. It starts the newest game it can get: the public page
+// when that arrives in time, else the last one it downloaded, else the one packed in the app.
+// So a push to main updates every phone, and only a change to android/ or to this file needs a new app.
+const PAGE = '/*PAGE*/', ID = '/*ID*/', WAIT = 2500;
+const read = (k) => { try { return localStorage.getItem(`shell-${k}`); } catch { return null; } };
+const write = (k, v) => { try { v === null ? localStorage.removeItem(`shell-${k}`) : localStorage.setItem(`shell-${k}`, v); } catch { /* full */ } };
+const text = async (url, o) => { const r = await fetch(url, o); if (!r.ok) throw new Error(r.status); return r.text(); };
+const digest = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16)).join('');
+
+const packed = await text('game.html');
+const isGame = (s) => s.includes(`<meta name="game" content="${ID}">`) && s.trimEnd().endsWith('</html>');
+// A newer app starts with its own game, not with one that an older app downloaded.
+const base = await digest(packed);
+if (read('base') !== base) { write('page', null); write('base', base); }
+
+const latest = text(PAGE, { cache: 'no-cache', signal: AbortSignal.timeout(30000) })
+  .then((s) => { if (!isGame(s)) return null; write('page', s); return s; }).catch(() => null);
+const inTime = await Promise.race([latest, new Promise((done) => setTimeout(done, WAIT, null))]);
+// `trying` is still set when a downloaded game never got as far as its first screen. Don't try that one again.
+let game = inTime ?? read('page') ?? packed;
+const id = await digest(game);
+if (read('trying') === id) game = packed;
+if (game !== packed) {
+  write('trying', id);
+  addEventListener('started', () => write('trying', null), { once: true });
+}
+
+const next = new DOMParser().parseFromString(game, 'text/html');
+document.head.replaceWith(next.head);
+document.body.replaceWith(next.body);
+for (const old of document.querySelectorAll('script')) { // parsed scripts only run once made again
+  const s = document.createElement('script');
+  for (const a of old.attributes) s.setAttribute(a.name, a.value);
+  s.textContent = old.textContent;
+  old.replaceWith(s);
+}
+</script>
+</head>
+<body></body>
+</html>

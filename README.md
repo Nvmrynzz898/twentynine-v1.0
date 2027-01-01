@@ -39,7 +39,7 @@ Optional: Cloudflare's paid-plan relay (TURN) is tried first if the Worker has t
 
 The icon is drawn in `web/icon.html`; `#full` shows it with its background. The PNGs in `web/` and `android/` are pictures of that page.
 
-`npm run app` copies the game into `android/`. GitHub builds a test APK for each change: open the **android** run under Actions and download `twentynine-debug`. Test APKs are signed differently each time, so remove the old one before installing the next.
+`npm run app` copies the game into `android/`. GitHub builds a test APK for each change: open the **android** run under Actions and download `twentynine-debug`. Test APKs are signed differently each time, so remove the old one before installing the next. That is rarely needed: the app fetches the newest published game each time it opens (`web/shell.html`). Only a change to `android/` or to that file needs a new APK.
 
 Each merge to `main` also refreshes the public download, which needs no GitHub account: https://github.com/Nvmrynzz898/twentynine-v1.1/releases/download/test/twentynine-test.apk
 

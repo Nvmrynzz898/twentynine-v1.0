@@ -8,7 +8,8 @@
     "test:online": "BROKER='{\"host\":\"localhost\",\"port\":9000}' OUT=dist/test node build.mjs && python3 tests/online.py",
     "test:friends": "python3 tests/friends.py",
     "test:relay": "python3 tests/relay.py",
-    "app": "OUT=dist/app node build.mjs && cap sync android"
+    "test:shell": "python3 tests/shell.py",
+    "app": "APP=1 OUT=dist/app node build.mjs && cap sync android"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.2",
